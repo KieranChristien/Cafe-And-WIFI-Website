@@ -3,6 +3,18 @@
 
 {% block content %}
 <main id="main" class="section">
+    <form
+            id="editForm"
+            method="POST"
+            enctype="multipart/form-data"
+            action="{{ url_for('listing.edit', cafe_id=cafe.id) }}"
+            data-timezone-preview-url="{{ url_for('listing.timezone_preview') }}"
+            data-bs-validate
+            novalidate
+    >
+        {{ edit_form.hidden_tag() }}
+    </form>
+
     <div class="container">
 
         <nav aria-label="breadcrumb" class="mb-6">
@@ -445,7 +457,7 @@
 
                             </div>
 
-                            <p class="fg-3 fs-xs mt-3" {% if not cafe.photos %}hidden{% endif %}>>
+                            <p class="fg-3 fs-xs mt-3" {% if not cafe.photos %}hidden{% endif %}>
                                 Select Remove on any existing photo to delete it when you save your changes.
                             </p>
 
@@ -457,84 +469,81 @@
 
             <aside class="lg:col-4">
                 <div class="surface surface-pad" style="position:sticky;top:5.5rem">
-                    <!-- Map -->
-                    <div
-                            id="locationMapContainer"
-                            {% if selected_latitude is none or selected_longitude is none %}
-                            hidden
-                            {% endif %}
-                    >
-                        <h2 class="fs-sm fw-semibold mb-3">
-                            Pin the café's location
-                        </h2>
-
+                    <div class="listing-aside-group">
+                        <!-- Map -->
                         <div
-                                class="map-canvas rounded-5 overflow-hidden mb-5"
-                                id="locationMap"
-                                style="aspect-ratio:4/3"
-                        ></div>
-
-                        <p id="selectedCoordinates" class="fs-xs"></p>
-
-                        <button
-                                type="button"
-                                id="locateMeButton"
-                                class="btn-solid w-100 mb-3"
+                                id="locationMapContainer"
+                                {% if selected_latitude is none or selected_longitude is none %}
+                                hidden
+                                {% endif %}
                         >
-                            Use my current location
-                        </button>
+                            <h2 class="fs-sm fw-semibold mb-3">
+                                Pin the café's location
+                            </h2>
 
+                            <div
+                                    class="map-canvas rounded-5 overflow-hidden mb-5"
+                                    id="locationMap"
+                                    style="aspect-ratio:4/3"
+                            ></div>
+
+                            <p id="selectedCoordinates" class="fs-xs"></p>
+
+                        </div>
                     </div>
 
-                    <!-- Address search -->
-                    <form
-                            id="addressForm"
-                            method="POST"
-                            action="{{ url_for('listing.address_preview', cafe_id=cafe.id) }}"
-                            data-bs-validate
-                            novalidate
-                    >
-                        {{ address_form.hidden_tag() }}
+                    <div class="listing-aside-group">
+                        <!-- Address search -->
+                        <form
+                                id="addressForm"
+                                method="POST"
+                                action="{{ url_for('listing.address_preview', cafe_id=cafe.id) }}"
+                                data-bs-validate
+                                novalidate
+                        >
+                            {{ address_form.hidden_tag() }}
 
-                        <div class="form-field mb-4">
-                            {{ address_form.address.label(class="form-label", for="cAddress") }}
+                            <div class="form-field mb-4">
+                                {{ address_form.address.label(class="form-label", for="cAddress") }}
 
-                            {{ address_form.address(
-                            class="fg-2 fs-sm mb-1 form-control",
-                            id="cAddress",
-                            value=selected_address_query
-                            ) }}
+                                {{ address_form.address(
+                                class="fg-2 fs-sm mb-1 form-control",
+                                id="cAddress",
+                                value=selected_address_query
+                                ) }}
 
-                            {{ invalid_feedback(address_form.address, "cAddress") }}
-                        </div>
+                                {{ invalid_feedback(address_form.address, "cAddress") }}
+                            </div>
 
-                        <div
-                                id="addressSearchStatus"
-                                class="fg-2 fs-sm mb-5 inline-status"
-                                role="status"
-                                aria-live="polite"
-                                aria-atomic="true"
-                                hidden
-                        ></div>
+                            <div
+                                    id="addressSearchStatus"
+                                    class="fg-2 fs-sm mb-5 inline-status"
+                                    role="status"
+                                    aria-live="polite"
+                                    aria-atomic="true"
+                                    hidden
+                            ></div>
 
-                        {{ address_form.submit(class="btn-solid theme-primary w-100 mb-5", id="findAddressButton") }}
-                    </form>
+                            {{
+                            address_form.submit(class="btn-solid theme-primary w-100 mb-5", id="findAddressButton")
+                            }}
 
-                    <form
-                            id="editForm"
-                            method="POST"
-                            enctype="multipart/form-data"
-                            action="{{ url_for('listing.edit', cafe_id=cafe.id) }}"
-                            data-timezone-preview-url="{{ url_for('listing.timezone_preview') }}"
-                            data-bs-validate
-                            novalidate
-                    >
-                        {{ edit_form.hidden_tag() }}
+                            <button
+                                    type="button"
+                                    id="locateMeButton"
+                                    class="btn-solid w-100 mb-3"
+                            >
+                                Use my current location
+                            </button>
+                        </form>
+                    </div>
 
+                    <div class="listing-aside-group">
                         <div class="form-field mb-4">
                             {{ edit_form.phone_number.label(class="form-label", for="cPhoneNumber") }}
 
-                            {{ edit_form.phone_number(class="fg-2 fs-sm mb-1 form-control", id="cPhoneNumber") }}
+                            {{ edit_form.phone_number(class="fg-2 fs-sm mb-1 form-control", id="cPhoneNumber",
+                            form="editForm") }}
 
                             {{ invalid_feedback(edit_form.phone_number, "cPhoneNumber") }}
                         </div>
@@ -542,7 +551,8 @@
                         <div class="form-field mb-4">
                             {{ edit_form.timezone.label(class="form-label", for="timezone") }}
 
-                            {{ edit_form.timezone(class="fg-2 fs-sm mb-1 form-control", id="timezone") }}
+                            {{ edit_form.timezone(class="fg-2 fs-sm mb-1 form-control", id="timezone", form="editForm")
+                            }}
 
                             {{ invalid_feedback(edit_form.timezone, "timezone") }}
 
@@ -555,25 +565,27 @@
                                     hidden
                             ></div>
                         </div>
+                    </div>
 
+                    <div class="listing-aside-group">
                         <div class="form-field mb-4">
                             <div class="form-check">
-                                {{ edit_form.is_manually_closed(
-                                class="form-check-input",
-                                id="isManuallyClosed"
-                                ) }}
-
-                                {{ edit_form.is_manually_closed.label(
-                                class="form-check-label",
-                                for="isManuallyClosed"
-                                ) }}
+                                <label class="btn-check btn-outline theme-danger w-100" for="isManuallyClosed">
+                                    {{ edit_form.is_manually_closed(
+                                    class="check",
+                                    id="isManuallyClosed",
+                                    form="editForm"
+                                    ) }}
+                                    {{ edit_form.is_manually_closed.label.text }}
+                                </label>
                             </div>
                         </div>
 
-                        <div class="form-field mb-4" id="manualClosedMessageField">
+                        <div class="form-field mb-4" id="manualClosedMessageField" {% if not edit_form.is_manually_closed.data %} hidden {% endif %}>
                             {{ edit_form.manual_closed_message.label(class="form-label", for="cClosedMessage") }}
 
-                            {{ edit_form.manual_closed_message(class="fg-2 fs-sm mb-1 form-control", id="cClosedMessage") }}
+                            {{ edit_form.manual_closed_message(class="fg-2 fs-sm mb-1 form-control",
+                            id="cClosedMessage", form="editForm") }}
 
                             {{ invalid_feedback(edit_form.manual_closed_message, "cClosedMessage") }}
                         </div>
@@ -619,7 +631,7 @@
                                                 {{ weekday }} opening time
                                             </label>
 
-                                            {{ day_form.opens_at(class="form-control") }}
+                                            {{ day_form.opens_at(class="form-control", form="editForm") }}
 
                                             {{ invalid_feedback(day_form.opens_at) }}
                                         </div>
@@ -634,7 +646,7 @@
                                                 {{ weekday }} closing time
                                             </label>
 
-                                            {{ day_form.closes_at(class="form-control") }}
+                                            {{ day_form.closes_at(class="form-control", form="editForm") }}
 
                                             {{ invalid_feedback(day_form.closes_at) }}
                                         </div>
@@ -645,7 +657,7 @@
                                             class="opening-hours__closed"
                                             for="{{ day_form.is_closed.id }}"
                                     >
-                                        {{ day_form.is_closed(class="form-check-input") }}
+                                        {{ day_form.is_closed(class="form-check-input", form="editForm") }}
                                         <span>Closed</span>
                                     </label>
 
@@ -654,57 +666,63 @@
                                 {% endfor %}
                             </div>
                         </fieldset>
+                    </div>
 
-                        <!-- Selected café coordinates -->
+                    <!-- Selected café coordinates -->
 
-                        <input
-                                type="hidden"
-                                name="latitude"
-                                id="latitude"
-                                value="{{ selected_latitude if selected_latitude is not none else '' }}"
-                        >
+                    <input
+                            type="hidden"
+                            name="latitude"
+                            id="latitude"
+                            form="editForm"
+                            value="{{ selected_latitude if selected_latitude is not none else '' }}"
+                    >
 
-                        <input
-                                type="hidden"
-                                name="longitude"
-                                id="longitude"
-                                value="{{ selected_longitude if selected_longitude is not none else '' }}"
-                        >
+                    <input
+                            type="hidden"
+                            name="longitude"
+                            id="longitude"
+                            form="editForm"
+                            value="{{ selected_longitude if selected_longitude is not none else '' }}"
+                    >
 
-                        <!-- Original rough address query -->
+                    <!-- Original rough address query -->
 
-                        <input
-                                type="hidden"
-                                name="address_query"
-                                id="addressQuery"
-                                value="{{ selected_address_query }}"
-                        >
+                    <input
+                            type="hidden"
+                            name="address_query"
+                            id="addressQuery"
+                            form="editForm"
+                            value="{{ selected_address_query }}"
+                    >
 
-                        <!-- Map viewport -->
+                    <!-- Map viewport -->
 
-                        <input
-                                type="hidden"
-                                name="map_center_latitude"
-                                id="mapCenterLatitude"
-                                value="{{ map_center_latitude if map_center_latitude is not none else '' }}"
-                        >
+                    <input
+                            type="hidden"
+                            name="map_center_latitude"
+                            id="mapCenterLatitude"
+                            form="editForm"
+                            value="{{ map_center_latitude if map_center_latitude is not none else '' }}"
+                    >
 
-                        <input
-                                type="hidden"
-                                name="map_center_longitude"
-                                id="mapCenterLongitude"
-                                value="{{ map_center_longitude if map_center_longitude is not none else '' }}"
-                        >
+                    <input
+                            type="hidden"
+                            name="map_center_longitude"
+                            id="mapCenterLongitude"
+                            form="editForm"
+                            value="{{ map_center_longitude if map_center_longitude is not none else '' }}"
+                    >
 
-                        <input
-                                type="hidden"
-                                name="map_zoom"
-                                id="mapZoom"
-                                value="{{ map_zoom }}"
-                        >
+                    <input
+                            type="hidden"
+                            name="map_zoom"
+                            id="mapZoom"
+                            form="editForm"
+                            value="{{ map_zoom }}"
+                    >
 
-                        {{ edit_form.submit(class="btn-solid theme-primary w-100") }}
-                    </form>
+                    {{ edit_form.submit(class="btn-solid theme-primary w-100", form="editForm") }}
                 </div>
             </aside>
         </div>

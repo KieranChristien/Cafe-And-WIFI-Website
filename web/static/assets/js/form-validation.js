@@ -344,67 +344,37 @@ const initialiseForm = (form) => {
     })
 
 
-    // ---------------------------------------------------------------
-    // Input: Validate while the user types, once the field is touched.
-    // ---------------------------------------------------------------
+    // Attach directly to controls because some may be
+    // associated with this form from elsewhere in the DOM.
 
-    form.addEventListener('input', (event) => {
-        const field = event.target
+    fields.forEach((field) => {
 
-        if (
-            !field.matches(FIELD_SELECTOR) ||
-            !field.willValidate
-        ) {
-            return
-        }
+        field.addEventListener('input', () => {
 
-        if (
-            field.dataset.touched === 'true' ||
-            form.dataset.submitted === 'true' ||
-            serverErrors.has(field)
-        ) {
+            if (
+                field.dataset.touched === 'true' ||
+                form.dataset.submitted === 'true' ||
+                serverErrors.has(field)
+            ) {
+                validateField(field)
+            }
+
+        })
+
+        field.addEventListener('change', () => {
+
+            field.dataset.touched = 'true'
             validateField(field)
-        }
-    })
 
+        })
 
-    // ---------------------------------------------------------------
-    // Change: Handles selects, files, ranges and other controls.
-    // ---------------------------------------------------------------
+        field.addEventListener('focusout', () => {
 
-    form.addEventListener('change', (event) => {
-        const field = event.target
+            field.dataset.touched = 'true'
+            validateField(field)
 
-        if (
-            !field.matches(FIELD_SELECTOR) ||
-            !field.willValidate
-        ) {
-            return
-        }
+        })
 
-        field.dataset.touched = 'true'
-
-        validateField(field)
-    })
-
-
-    // ---------------------------------------------------------------
-    // Focus out: Validate when the user leaves a field.
-    // ---------------------------------------------------------------
-
-    form.addEventListener('focusout', (event) => {
-        const field = event.target
-
-        if (
-            !field.matches(FIELD_SELECTOR) ||
-            !field.willValidate
-        ) {
-            return
-        }
-
-        field.dataset.touched = 'true'
-
-        validateField(field)
     })
 
 
