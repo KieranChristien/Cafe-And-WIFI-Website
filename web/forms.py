@@ -167,6 +167,17 @@ def validate_length_bounds(
         raise ValueError("`min_len` cannot be more than `max_len`.")
 
 
+def placeholder_render_kw(
+        placeholder: str | None = None,
+) -> dict:
+    """Return the placeholder HTML attribute when provided."""
+    return (
+        {"placeholder": placeholder}
+        if placeholder is not None
+        else {}
+    )
+
+
 # ------------------------------------------------------------------------------------------------------
 # REQUIRED FIELD VALIDATION
 # ------------------------------------------------------------------------------------------------------
@@ -205,7 +216,7 @@ def string_validators(
         min_len: int | None = None,
         max_len: int | None = None,
         required: bool = False,
-        required_message: str | None = None
+        required_message: str | None = None,
 ) -> list:
     validate_length_bounds(min_len, max_len)
 
@@ -226,6 +237,7 @@ def string_render_kw(
         required: bool = False,
         required_message: str | None = None,
         autocomplete: Sequence[AutocompletePart] | Literal["on", "off"] | None = None,
+        placeholder: str | None = None,
 ) -> dict:
     validate_length_bounds(min_len, max_len)
 
@@ -245,6 +257,8 @@ def string_render_kw(
             if isinstance(autocomplete, str)
             else " ".join(map(str, autocomplete))
         )
+
+    render_kw.update(placeholder_render_kw(placeholder))
 
     return render_kw
 
@@ -391,7 +405,11 @@ def phone_validators(required: bool = False, required_message: str | None = None
     return validators
 
 
-def phone_render_kw(required: bool = False, required_message: str | None = None) -> dict:
+def phone_render_kw(
+        required: bool = False,
+        required_message: str | None = None,
+        placeholder: str | None = None,
+) -> dict:
     render_kw: dict = required_render_kw(required_message) if required else {}
     render_kw.update({
         "type": "tel",
@@ -401,6 +419,8 @@ def phone_render_kw(required: bool = False, required_message: str | None = None)
         "data-msg-too-long": PHONE_TOO_LONG,
         "autocomplete": "tel",
     })
+
+    render_kw.update(placeholder_render_kw(placeholder))
 
     return render_kw
 
@@ -423,7 +443,11 @@ def email_validators(required: bool = False, required_message: str | None = None
     return validators
 
 
-def email_render_kw(required: bool = False, required_message: str | None = None) -> dict:
+def email_render_kw(
+        required: bool = False,
+        required_message: str | None = None,
+        placeholder: str | None = None,
+) -> dict:
     render_kw: dict = required_render_kw(required_message) if required else {}
     render_kw.update({
         "type": "email",
@@ -432,6 +456,8 @@ def email_render_kw(required: bool = False, required_message: str | None = None)
         "data-msg-too-long": EMAIL_TOO_LONG,
         "autocomplete": "email",
     })
+
+    render_kw.update(placeholder_render_kw(placeholder))
 
     return render_kw
 
@@ -443,8 +469,19 @@ def password_validators(required: bool = False, required_message: str | None = N
     return string_validators(PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, required, required_message)
 
 
-def password_render_kw(required: bool = False, required_message: str | None = None, existing: bool = False) -> dict:
-    render_kw = string_render_kw(PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, required, required_message)
+def password_render_kw(
+        required: bool = False,
+        required_message: str | None = None,
+        existing: bool = False,
+        placeholder: str | None = None,
+) -> dict:
+    render_kw = string_render_kw(
+        min_len=PASSWORD_MIN_LENGTH,
+        max_len=PASSWORD_MAX_LENGTH,
+        required=required,
+        required_message=required_message,
+        placeholder=placeholder,
+    )
     render_kw["autocomplete"] = "current-password" if existing else "new-password"
     return render_kw
 
@@ -626,6 +663,7 @@ def url_render_kw(
         max_len: int = URL_MAX_LENGTH,
         required: bool = False,
         required_message: str | None = None,
+        placeholder: str | None = None,
 ) -> dict:
     render_kw = (
         required_render_kw(required_message)
@@ -641,6 +679,8 @@ def url_render_kw(
         ),
         "autocomplete": "url",
     })
+
+    render_kw.update(placeholder_render_kw(placeholder))
 
     return render_kw
 
@@ -739,7 +779,7 @@ class CafeForm(FlaskForm):
     name = StringField(
         "Cafe Name",
         validators=string_validators(min_len=2, max_len=50),
-        render_kw=string_render_kw(min_len=2, max_len=50),
+        render_kw=string_render_kw(min_len=2, max_len=50, placeholder="Your Cafe Name"),
         filters=[strip_string],
     )
 
@@ -753,14 +793,14 @@ class CafeForm(FlaskForm):
     description = TextAreaField(
         "Short Description",
         validators=string_validators(max_len=240),
-        render_kw=string_render_kw(max_len=240),
+        render_kw=string_render_kw(max_len=240, placeholder="Write a short description of this café..."),
         filters=[strip_string],
     )
 
     phone_number = StringField(
         "Phone Number (Optional)",
         validators=phone_validators(),
-        render_kw=phone_render_kw(),
+        render_kw=phone_render_kw(placeholder="Enter the café's phone number"),
         filters=[strip_string],
     )
 
@@ -802,7 +842,6 @@ class CafeForm(FlaskForm):
         render_kw={
             "data-msg-required": MANUAL_CLOSED_MESSAGE_REQUIRED,
         },
-        validate_choice=True,
     )
 
     opening_hours = FieldList(
@@ -840,9 +879,6 @@ class CafeForm(FlaskForm):
         self.manual_closed_message.validate_choice = manually_closed
 
         if manually_closed:
-
-            # Skip opening-hour validation while the café
-            # is manually closed.
             for entry in self.opening_hours.entries:
                 entry.form.opens_at.validators = []
                 entry.form.closes_at.validators = []
