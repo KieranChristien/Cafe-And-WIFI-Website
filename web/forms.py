@@ -836,8 +836,10 @@ class CafeForm(FlaskForm):
     )
 
     def validate(self, extra_validators=None):
+        manually_closed = self.is_manually_closed.data
+        self.manual_closed_message.validate_choice = manually_closed
 
-        if self.is_manually_closed.data:
+        if manually_closed:
 
             # Skip opening-hour validation while the café
             # is manually closed.

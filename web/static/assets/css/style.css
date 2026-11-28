@@ -1682,3 +1682,14 @@ body:has(#listingPhotoLightbox[open]) {
     white-space: nowrap;
     margin-inline-start: 0.25rem;
 }
+
+/* --------------------------------------------------
+   Listing editor sidebar sections
+   -------------------------------------------------- */
+
+.listing-aside-group:not([hidden])
+~ .listing-aside-group:not([hidden]) {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--bs-border-color);
+}
