@@ -3,43 +3,49 @@
 
 {% block content %}
 <main id="main" class="section">
+    {# The main form is kept here so controls throughout the layout can use form="cafeForm". #}
     <form
-            id="editForm"
+            id="cafeForm"
             method="POST"
             enctype="multipart/form-data"
-            action="{{ url_for('listing.edit', cafe_id=cafe.id) }}"
+            action="{{ form_action }}"
             data-timezone-preview-url="{{ url_for('listing.timezone_preview') }}"
             data-bs-validate
             novalidate
     >
-        {{ edit_form.hidden_tag() }}
+        {{ cafe_form.hidden_tag() }}
     </form>
 
     <div class="container">
-
         <nav aria-label="breadcrumb" class="mb-6">
             <ol class="breadcrumb fs-sm">
-                <li class="breadcrumb-item"><a class="breadcrumb-link" href="{{ url_for('main.home') }}">Home</a>
+                <li class="breadcrumb-item">
+                    <a class="breadcrumb-link" href="{{ url_for('main.home') }}">Home</a>
                 </li>
                 <li class="breadcrumb-divider">/</li>
                 <li class="breadcrumb-item" aria-current="page">
+                    {% if is_edit %}
                     <a class="breadcrumb-link active" href="{{ url_for('listing.view', cafe_id=cafe.id) }}">
-                        {{
-                        cafe.name }}
+                        {{ cafe.name }}
                     </a>
+                    {% else %}
+                    <a class="breadcrumb-link active" href="{{ url_for('listing.add') }}">
+                        Add Café Listing
+                    </a>
+                    {% endif %}
                 </li>
             </ol>
         </nav>
 
         <div
                 id="coverImageDropzone"
-                class="ph ph-16x9 detail-hero cover-image-editor fs-2xl mb-7"
+                class="ph ph-16x9 detail-hero cover-image-editor fs-2xl mb-4"
                 style="max-height: 380px"
         >
             <img
                     id="coverPreview"
-                    src="{{ cafe.img_url }}"
-                    alt="{{ cafe.name }}"
+                    src="{{ cafe.img_url if is_edit else '' }}"
+                    alt="{{ cafe.name if is_edit else 'Café Cover Image' }}"
                     loading="lazy"
             >
 
@@ -48,37 +54,32 @@
                     class="cover-image-overlay"
                     title="Change cover image"
             >
-        <span class="cover-image-overlay__content">
-            <span class="cover-image-upload-icon" aria-hidden="true">
-                <svg
-                        viewBox="0 0 24 24"
-                        width="32"
-                        height="32"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                >
-                    <path d="M12 16V4m0 0 4 4m-4-4L8 8"/>
-                    <path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/>
-                </svg>
-            </span>
-
-            <span class="cover-image-overlay__copy">
-                <strong id="coverImageOverlayTitle">
-                    Change cover image
-                </strong>
-                <small id="coverImageOverlayHint">
-                    Choose a file or drag it here
-                </small>
-            </span>
-        </span>
+                <span class="cover-image-overlay__content">
+                    <span class="cover-image-upload-icon" aria-hidden="true">
+                        <svg
+                                viewBox="0 0 24 24"
+                                width="32"
+                                height="32"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                        >
+                            <path d="M12 16V4m0 0 4 4m-4-4L8 8"/>
+                            <path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/>
+                        </svg>
+                    </span>
+                    <span class="cover-image-overlay__copy">
+                        <strong id="coverImageOverlayTitle">Change cover image</strong>
+                        <small id="coverImageOverlayHint">Choose a file or drag it here</small>
+                    </span>
+                </span>
             </label>
 
-            {{ edit_form.image(
+            {{ cafe_form.image(
             id="coverImageInput",
-            form="editForm",
+            form="cafeForm",
             class="visually-hidden",
             accept="image/jpeg,image/png,image/webp,image/gif"
             ) }}
@@ -94,14 +95,16 @@
 
         <div class="row g-7">
             <div class="lg:col-8">
-
                 <div class="d-flex flex-wrap align-items-start gap-4 mb-5">
-                    <div class="me-auto">
-                        {{ edit_form.name(
-                        form="editForm",
+                    <div class="me-auto w-100">
+                        {{ cafe_form.name(
+                        form="cafeForm",
                         class="form-ghost fs-4xl fw-bold mb-3",
-                        style="letter-spacing:-.03em",
+                        style="letter-spacing:-.03em"
                         ) }}
+                        {{ invalid_feedback(cafe_form.name) }}
+
+                        {% if is_edit %}
                         <div class="listing-meta">
                                 <span class="rating">
                                     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -111,42 +114,28 @@
                                 </span>
                             {% set review_count = cafe.reviews|length %}
                             <span>
-                                    ({{ review_count }} {{ 'review' if review_count == 1 else 'reviews' }})
+                                    ({{ review_count }} {{ "review" if review_count == 1 else "reviews" }})
                                 </span>
-                            <span aria-hidden="true">
-                                    &#183;
-                                </span>
-                            <span>
-                                    {{ cafe.location }}
-                                </span>
-                            <span aria-hidden="true">
-                                    &#183;
-                                </span>
-                            <span>
-                                    &#8364;&#8364;
-                                </span>
+                            <span aria-hidden="true">&#183;</span>
+                            <span>{{ cafe.location }}</span>
+                            <span aria-hidden="true">&#183;</span>
+                            <span>&#8364;&#8364;</span>
                         </div>
+                        {% endif %}
                     </div>
                 </div>
 
                 <section class="cafe-attributes mb-7" aria-labelledby="cafeAttributesHeading">
-                    <h2 id="cafeAttributesHeading" class="visually-hidden">
-                        Café attributes
-                    </h2>
-
+                    <h2 id="cafeAttributesHeading" class="visually-hidden">Café attributes</h2>
                     <div
                             class="cafe-attributes__list d-flex flex-wrap align-items-center gap-2"
                             id="selectedAttributePreview"
                             aria-live="polite"
                     >
                         {% for attribute in selected_attributes %}
-                        <span class="chip" data-attribute-chip>
-                            {{ attribute.name }}
-                        </span>
+                        <span class="chip" data-attribute-chip>{{ attribute.name }}</span>
                         {% else %}
-                        <span class="fs-sm fg-3" data-attribute-empty>
-                            No attributes selected
-                        </span>
+                        <span class="fs-sm fg-3" data-attribute-empty>No attributes selected</span>
                         {% endfor %}
 
                         <button
@@ -172,114 +161,95 @@
                             Edit
                         </button>
 
-                        <span
-                                class="cafe-attributes__count fs-xs fg-3"
-                                id="selectedAttributeCount"
-                                aria-live="polite"
-                        >
+                        <span class="cafe-attributes__count fs-xs fg-3" id="selectedAttributeCount" aria-live="polite">
                             {{ selected_attributes|length }} selected
                         </span>
                     </div>
-
                 </section>
 
                 <ul class="nav nav-tabs mb-5" id="listingTab" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="ov-tab" data-bs-toggle="tab" data-bs-target="#ov"
-                                type="button" role="tab" aria-controls="ov" aria-selected="true">Overview
+                        <button
+                                class="nav-link active"
+                                id="ov-tab"
+                                data-bs-toggle="tab"
+                                data-bs-target="#ov"
+                                type="button"
+                                role="tab"
+                                aria-controls="ov"
+                                aria-selected="true"
+                        >Overview
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="ph-tab" data-bs-toggle="tab" data-bs-target="#phts"
+                        <button
+                                class="nav-link"
+                                id="ph-tab"
+                                data-bs-toggle="tab"
+                                data-bs-target="#phts"
                                 type="button"
-                                role="tab" aria-controls="phts" aria-selected="false">Photos
+                                role="tab"
+                                aria-controls="phts"
+                                aria-selected="false"
+                        >Photos
                         </button>
                     </li>
                 </ul>
 
                 <div class="tab-content">
-                    <div class="tab-pane fade show active"
-                         id="ov"
-                         role="tabpanel"
-                         aria-labelledby="ov-tab"
-                         tabindex="0">
-
+                    <div
+                            class="tab-pane fade show active"
+                            id="ov"
+                            role="tabpanel"
+                            aria-labelledby="ov-tab"
+                            tabindex="0"
+                    >
                         <div class="form-field mb-5 edit-panel-width" style="max-width:44rem">
-
-                            {{ edit_form.description.label(
-                            class="form-label",
-                            for="cafeDescription"
-                            ) }}
-
-                            {{ edit_form.description(
+                            {{ cafe_form.description.label(class="form-label", for="cafeDescription") }}
+                            {{ cafe_form.description(
                             id="cafeDescription",
-                            form="editForm",
+                            form="cafeForm",
                             class="form-control",
-                            rows="2",
+                            rows="2"
                             ) }}
-
+                            {{ invalid_feedback(cafe_form.description, "cafeDescription") }}
                             <p class="fg-3 fs-xs mt-2">
                                 Shown underneath the café name on search results.
                                 Keep it to one or two sentences (240 characters maximum).
                             </p>
-
                         </div>
 
                         <div class="overview-editor edit-panel-width" style="max-width:44rem">
-
-                            <label
-                                    class="form-label"
-                                    id="overviewEditorLabel"
-                                    for="overviewSource"
-                            >
+                            <label class="form-label" id="overviewEditorLabel" for="overviewSource">
                                 Overview
                             </label>
-
                             <div class="overview-editor__surface">
-
-                                {{ edit_form.overview(
+                                {{ cafe_form.overview(
                                 id="overviewSource",
-                                form="editForm",
+                                form="cafeForm",
                                 class="form-control",
                                 rows="12"
                                 ) }}
-
+                                {{ invalid_feedback(cafe_form.overview, "overviewSource") }}
                                 <div id="overviewEditor" hidden></div>
-
                             </div>
-
                             <p class="fg-3 fs-xs mt-3">
-                                Describe the café, its atmosphere, and anything
-                                visitors should know.
+                                Describe the café, its atmosphere, and anything visitors should know.
                             </p>
-
                         </div>
                     </div>
-                    <dialog id="overviewImportDialog"
-                            class="overview-import-dialog">
 
+                    <dialog id="overviewImportDialog" class="overview-import-dialog">
                         <div class="overview-import-dialog__header">
                             <div>
                                 <h2 class="fs-lg fw-semibold mb-1">Import HTML</h2>
-                                <p class="fg-3 fs-sm mb-0">
-                                    Paste HTML to create a formatted overview.
-                                </p>
+                                <p class="fg-3 fs-sm mb-0">Paste HTML to create a formatted overview.</p>
                             </div>
-
-                            <button type="button"
-                                    class="btn-plain"
-                                    data-import-close
-                                    aria-label="Close">
-                                &times;
+                            <button type="button" class="btn-plain" data-import-close aria-label="Close">&times;
                             </button>
                         </div>
-
                         <div class="overview-import-dialog__body">
-
-                            <label for="overviewImportSource" class="form-label">
-                                HTML source
-                            </label>
-
+                            <label for="overviewImportSource" class="form-label">HTML source</label>
                             <textarea
                                     id="overviewImportSource"
                                     class="form-control overview-import-source"
@@ -287,67 +257,27 @@
                                     placeholder="<p>Write your overview...</p>"
                                     spellcheck="false"
                             ></textarea>
-
-                            <div class="
-                                d-flex
-                                justify-content-between
-                                align-items-center
-                                mt-3
-                                gap-3"
-                            >
-
-                                <p class="fg-3 fs-xs mb-0">
-                                    Supported: headings, paragraphs, lists, links and formatting.
-                                </p>
-
-                                <button type="button"
-                                        id="overviewImportPreview"
-                                        class="btn-outline">
-                                    Preview
-                                </button>
-
+                            <div class="d-flex justify-content-between align-items-center mt-3 gap-3">
+                                <p class="fg-3 fs-xs mb-0">Supported: headings, paragraphs, lists, links and
+                                    formatting.</p>
+                                <button type="button" id="overviewImportPreview" class="btn-outline">Preview</button>
                             </div>
-
-                            <div id="overviewImportPreviewArea"
-                                 class="overview-import-preview mt-4"
-                                 hidden>
-
+                            <div id="overviewImportPreviewArea" class="overview-import-preview mt-4" hidden>
                                 <h3 class="fs-sm fw-semibold mb-3">Preview</h3>
-
-                                <div id="overviewImportPreviewContent"
-                                     class="prose">
-                                </div>
-
+                                <div id="overviewImportPreviewContent" class="prose"></div>
                             </div>
-
                         </div>
-
                         <div class="overview-import-dialog__footer">
-
-                            <button type="button"
-                                    class="btn-outline"
-                                    data-import-close>
-                                Cancel
-                            </button>
-
-                            <button type="button"
-                                    id="overviewImportConfirm"
-                                    class="btn-solid theme-primary"
-                                    disabled>
+                            <button type="button" class="btn-outline" data-import-close>Cancel</button>
+                            <button type="button" id="overviewImportConfirm" class="btn-solid theme-primary" disabled>
                                 Import into editor
                             </button>
-
                         </div>
-
                     </dialog>
+
                     <div class="tab-pane fade" id="phts" role="tabpanel" aria-labelledby="ph-tab" tabindex="0">
-
                         <div class="cafe-photos-editor edit-panel-width" style="max-width:44rem">
-
-                            <!-- Upload dropzone -->
-
                             <div id="photosDropzone" class="cafe-photos-dropzone">
-
                                 <label for="photosInput" class="cafe-photos-dropzone__content">
                                     <span class="cafe-photos-dropzone__icon" aria-hidden="true">
                                         <svg
@@ -364,156 +294,104 @@
                                             <path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/>
                                         </svg>
                                     </span>
-
                                     <span class="cafe-photos-dropzone__copy">
-                                        <strong id="photosDropzoneTitle">
-                                            Add photos to this café
-                                        </strong>
-
-                                        <span id="photosDropzoneHint">
-                                            Choose images or drag them here
-                                        </span>
+                                        <strong id="photosDropzoneTitle">Add photos to this café</strong>
+                                        <span id="photosDropzoneHint">Choose images or drag them here</span>
                                     </span>
                                 </label>
-
                             </div>
 
-                            <!-- File input belongs to the main edit form -->
                             <input
                                     type="file"
                                     id="photosInput"
                                     name="photos"
-                                    form="editForm"
+                                    form="cafeForm"
                                     class="visually-hidden"
                                     accept="image/jpeg,image/png,image/webp,image/gif"
                                     multiple
                             >
 
                             <div class="d-flex justify-content-between align-items-center mt-3 mb-3 gap-3">
-
-                                <p class="fg-3 fs-xs mb-0">
-                                    JPG, PNG, WebP or GIF. Maximum 5 MB per image.
-                                </p>
-
+                                <p class="fg-3 fs-xs mb-0">JPG, PNG, WebP or GIF. Maximum 5 MB per image.</p>
                                 <strong id="photosCount" class="fs-xs">
-                                    {{ cafe.photos|length }} / 20 photos
+                                    {{ existing_photo_count }} / 20 photos
                                 </strong>
-
                             </div>
 
-                            <div
-                                    id="photosStatus"
-                                    class="inline-status mb-3"
-                                    role="status"
-                                    aria-live="polite"
-                                    hidden
-                            ></div>
+                            <div id="photosStatus" class="inline-status mb-3" role="status" aria-live="polite"
+                                 hidden></div>
 
-                            <!-- Existing and pending photos -->
                             <div
                                     id="photosGrid"
                                     class="cafe-photos-grid"
-                                    data-existing-count="{{ cafe.photos|length }}"
+                                    data-existing-count="{{ existing_photo_count }}"
                             >
-
+                                {% if is_edit %}
                                 {% for photo in cafe.photos %}
-
                                 <figure class="cafe-photo-card">
-
                                     <div class="cafe-photo-card__image">
-
                                         <img
                                                 src="{{ photo.img_url }}"
                                                 alt="{{ cafe.name }} photo {{ loop.index }}"
                                                 loading="lazy"
                                         >
-
                                         <label class="cafe-photo-remove">
                                             <input
                                                     type="checkbox"
                                                     name="remove_photo_ids"
                                                     value="{{ photo.id }}"
-                                                    form="editForm"
+                                                    form="cafeForm"
                                                     data-remove-photo
                                             >
-
                                             <span>Remove</span>
                                         </label>
-
-                                        <div class="cafe-photo-removal-overlay">
-                                            Will be removed
-                                        </div>
-
+                                        <div class="cafe-photo-removal-overlay">Will be removed</div>
                                     </div>
-
-                                    <figcaption class="cafe-photo-card__caption">
-                                        Photo {{ loop.index }}
-                                    </figcaption>
-
+                                    <figcaption class="cafe-photo-card__caption">Photo {{ loop.index }}</figcaption>
                                 </figure>
-
                                 {% endfor %}
-
+                                {% endif %}
                             </div>
 
-                            <p class="fg-3 fs-xs mt-3" {% if not cafe.photos %}hidden{% endif %}>
+                            <p class="fg-3 fs-xs mt-3" {% if not is_edit or not cafe.photos %}hidden{% endif %}>
                                 Select Remove on any existing photo to delete it when you save your changes.
                             </p>
-
                         </div>
-
                     </div>
                 </div>
             </div>
 
             <aside class="lg:col-4">
                 <div class="surface surface-pad" style="position:sticky;top:5.5rem">
-                    <div class="listing-aside-group">
-                        <!-- Map -->
-                        <div
-                                id="locationMapContainer"
-                                {% if selected_latitude is none or selected_longitude is none %}
-                                hidden
-                                {% endif %}
-                        >
-                            <h2 class="fs-sm fw-semibold mb-3">
-                                Pin the café's location
-                            </h2>
-
-                            <div
-                                    class="map-canvas rounded-5 overflow-hidden mb-5"
-                                    id="locationMap"
-                                    style="aspect-ratio:4/3"
-                            ></div>
-
-                            <p id="selectedCoordinates" class="fs-xs"></p>
-
-                        </div>
+                    <div
+                            class="listing-aside-group"
+                            id="locationMapContainer"
+                            {% if selected_latitude is none or selected_longitude is none %}hidden{% endif %}
+                    >
+                        <h2 class="fs-sm fw-semibold mb-3">Pin the café's location</h2>
+                        <div class="map-canvas rounded-5 overflow-hidden mb-5" id="locationMap"
+                             style="aspect-ratio:4/3"></div>
+                        <p id="selectedCoordinates" class="fs-xs"></p>
                     </div>
 
                     <div class="listing-aside-group">
-                        <!-- Address search -->
                         <form
                                 id="addressForm"
                                 method="POST"
-                                action="{{ url_for('listing.address_preview', cafe_id=cafe.id) }}"
+                                action="{{ url_for('listing.address_preview') }}"
                                 data-bs-validate
                                 novalidate
                         >
                             {{ address_form.hidden_tag() }}
-
                             <div class="form-field mb-4">
                                 {{ address_form.address.label(class="form-label", for="cAddress") }}
-
                                 {{ address_form.address(
                                 class="fg-2 fs-sm mb-1 form-control",
                                 id="cAddress",
                                 value=selected_address_query
                                 ) }}
-
                                 {{ invalid_feedback(address_form.address, "cAddress") }}
                             </div>
-
                             <div
                                     id="addressSearchStatus"
                                     class="fg-2 fs-sm mb-5 inline-status"
@@ -522,16 +400,9 @@
                                     aria-atomic="true"
                                     hidden
                             ></div>
-
-                            {{
-                            address_form.submit(class="btn-solid theme-primary w-100 mb-5", id="findAddressButton")
+                            {{ address_form.submit(class="btn-solid theme-primary w-100 mb-5", id="findAddressButton")
                             }}
-
-                            <button
-                                    type="button"
-                                    id="locateMeButton"
-                                    class="btn-solid w-100 mb-3"
-                            >
+                            <button type="button" id="locateMeButton" class="btn-solid w-100 mb-3">
                                 Use my current location
                             </button>
                         </form>
@@ -539,22 +410,51 @@
 
                     <div class="listing-aside-group">
                         <div class="form-field mb-4">
-                            {{ edit_form.phone_number.label(class="form-label", for="cPhoneNumber") }}
+                            {{ cafe_form.seats.label(class="form-label", for="cafeSeats") }}
 
-                            {{ edit_form.phone_number(class="fg-2 fs-sm mb-1 form-control", id="cPhoneNumber",
-                            form="editForm") }}
+                            {{ cafe_form.seats(
+                            class="fg-2 fs-sm mb-1 form-control",
+                            id="cafeSeats",
+                            form="cafeForm"
+                            ) }}
 
-                            {{ invalid_feedback(edit_form.phone_number, "cPhoneNumber") }}
+                            {{ invalid_feedback(cafe_form.seats, "cafeSeats") }}
+                        </div>
+
+                        <div class="form-field mb-4" style="max-width:44rem">
+                            {{ cafe_form.coffee_price.label(class="form-label", for="coffeePrice") }}
+                            {{ cafe_form.coffee_price(
+                            id="coffeePrice",
+                            form="cafeForm",
+                            class="form-control",
+                            autocomplete="off"
+                            ) }}
+                            {{ invalid_feedback(cafe_form.coffee_price, "coffeePrice") }}
+                            <p class="fg-3 fs-xs mt-2 mb-0">
+                                Enter the price of a standard cappuccino or equivalent regular coffee.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="listing-aside-group">
+                        <div class="form-field mb-4">
+                            {{ cafe_form.phone_number.label(class="form-label", for="cPhoneNumber") }}
+                            {{ cafe_form.phone_number(
+                            class="fg-2 fs-sm mb-1 form-control",
+                            id="cPhoneNumber",
+                            form="cafeForm"
+                            ) }}
+                            {{ invalid_feedback(cafe_form.phone_number, "cPhoneNumber") }}
                         </div>
 
                         <div class="form-field mb-4">
-                            {{ edit_form.timezone.label(class="form-label", for="timezone") }}
-
-                            {{ edit_form.timezone(class="fg-2 fs-sm mb-1 form-control", id="timezone", form="editForm")
-                            }}
-
-                            {{ invalid_feedback(edit_form.timezone, "timezone") }}
-
+                            {{ cafe_form.timezone.label(class="form-label", for="timezone") }}
+                            {{ cafe_form.timezone(
+                            class="fg-2 fs-sm mb-1 form-control",
+                            id="timezone",
+                            form="cafeForm"
+                            ) }}
+                            {{ invalid_feedback(cafe_form.timezone, "timezone") }}
                             <div
                                     id="timezoneStatus"
                                     class="fg-2 fs-sm mb-5 inline-status"
@@ -570,220 +470,143 @@
                         <div class="form-field mb-4">
                             <div class="form-check">
                                 <label class="btn-check btn-outline theme-danger w-100" for="isManuallyClosed">
-                                    {{ edit_form.is_manually_closed(
+                                    {{ cafe_form.is_manually_closed(
                                     class="check",
                                     id="isManuallyClosed",
-                                    form="editForm"
+                                    form="cafeForm"
                                     ) }}
-                                    {{ edit_form.is_manually_closed.label.text }}
+                                    {{ cafe_form.is_manually_closed.label.text }}
                                 </label>
                             </div>
                         </div>
 
-                        <div class="form-field mb-4" id="manualClosedMessageField" {% if not edit_form.is_manually_closed.data %} hidden {% endif %}>
-                            {{ edit_form.manual_closed_message.label(class="form-label", for="cClosedMessage") }}
-
-                            {{ edit_form.manual_closed_message(class="fg-2 fs-sm mb-1 form-control",
-                            id="cClosedMessage", form="editForm") }}
-
-                            {{ invalid_feedback(edit_form.manual_closed_message, "cClosedMessage") }}
+                        <div
+                                class="form-field mb-4"
+                                id="manualClosedMessageField"
+                                {% if not cafe_form.is_manually_closed.data %}hidden{% endif %}
+                        >
+                            {{ cafe_form.manual_closed_message.label(class="form-label", for="cClosedMessage") }}
+                            {{ cafe_form.manual_closed_message(
+                            class="fg-2 fs-sm mb-1 form-control",
+                            id="cClosedMessage",
+                            form="cafeForm"
+                            ) }}
+                            {{ invalid_feedback(cafe_form.manual_closed_message, "cClosedMessage") }}
                         </div>
 
-                        {% set weekdays = [
-                        "Monday",
-                        "Tuesday",
-                        "Wednesday",
-                        "Thursday",
-                        "Friday",
-                        "Saturday",
-                        "Sunday"
-                        ] %}
-
+                        {% set weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                        %}
                         <fieldset
                                 id="openingHoursFieldset"
                                 class="border-0 p-0 m-0"
-                                {% if edit_form.is_manually_closed.data %}
-                                disabled
-                                hidden
-                                {% endif %}
+                                {% if cafe_form.is_manually_closed.data %}disabled hidden{% endif %}
                         >
                             <label class="form-label" for="openingHours">Opening hours</label>
                             <div class="mb-5" id="openingHours">
-                                {% for entry in edit_form.opening_hours %}
-
+                                {% for entry in cafe_form.opening_hours %}
                                 {% set day_form = entry.form %}
                                 {% set weekday = weekdays[loop.index0] %}
-
                                 <div class="opening-hours__row" data-opening-hours-row>
-
-                                    <strong class="opening-hours__day">
-                                        {{ weekday }}
-                                    </strong>
-
+                                    <strong class="opening-hours__day">{{ weekday }}</strong>
                                     <div class="opening-hours__times">
-
                                         <div>
-                                            <label
-                                                    class="visually-hidden"
-                                                    for="{{ day_form.opens_at.id }}"
-                                            >
+                                            <label class="visually-hidden" for="{{ day_form.opens_at.id }}">
                                                 {{ weekday }} opening time
                                             </label>
-
-                                            {{ day_form.opens_at(class="form-control", form="editForm") }}
-
+                                            {{ day_form.opens_at(class="form-control", form="cafeForm") }}
                                             {{ invalid_feedback(day_form.opens_at) }}
                                         </div>
-
                                         <span class="fg-3 fs-xs">to</span>
-
                                         <div>
-                                            <label
-                                                    class="visually-hidden"
-                                                    for="{{ day_form.closes_at.id }}"
-                                            >
+                                            <label class="visually-hidden" for="{{ day_form.closes_at.id }}">
                                                 {{ weekday }} closing time
                                             </label>
-
-                                            {{ day_form.closes_at(class="form-control", form="editForm") }}
-
+                                            {{ day_form.closes_at(class="form-control", form="cafeForm") }}
                                             {{ invalid_feedback(day_form.closes_at) }}
                                         </div>
-
                                     </div>
-
-                                    <label
-                                            class="opening-hours__closed"
-                                            for="{{ day_form.is_closed.id }}"
-                                    >
-                                        {{ day_form.is_closed(class="form-check-input", form="editForm") }}
+                                    <label class="opening-hours__closed" for="{{ day_form.is_closed.id }}">
+                                        {{ day_form.is_closed(class="form-check-input", form="cafeForm") }}
                                         <span>Closed</span>
                                     </label>
-
                                 </div>
-
                                 {% endfor %}
                             </div>
                         </fieldset>
                     </div>
 
-                    <!-- Selected café coordinates -->
-
                     <input
                             type="hidden"
                             name="latitude"
                             id="latitude"
-                            form="editForm"
+                            form="cafeForm"
                             value="{{ selected_latitude if selected_latitude is not none else '' }}"
                     >
-
                     <input
                             type="hidden"
                             name="longitude"
                             id="longitude"
-                            form="editForm"
+                            form="cafeForm"
                             value="{{ selected_longitude if selected_longitude is not none else '' }}"
                     >
-
-                    <!-- Original rough address query -->
-
                     <input
                             type="hidden"
                             name="address_query"
                             id="addressQuery"
-                            form="editForm"
+                            form="cafeForm"
                             value="{{ selected_address_query }}"
                     >
-
-                    <!-- Map viewport -->
-
                     <input
                             type="hidden"
                             name="map_center_latitude"
                             id="mapCenterLatitude"
-                            form="editForm"
+                            form="cafeForm"
                             value="{{ map_center_latitude if map_center_latitude is not none else '' }}"
                     >
-
                     <input
                             type="hidden"
                             name="map_center_longitude"
                             id="mapCenterLongitude"
-                            form="editForm"
+                            form="cafeForm"
                             value="{{ map_center_longitude if map_center_longitude is not none else '' }}"
                     >
-
                     <input
                             type="hidden"
                             name="map_zoom"
                             id="mapZoom"
-                            form="editForm"
+                            form="cafeForm"
                             value="{{ map_zoom }}"
                     >
 
-                    {{ edit_form.submit(class="btn-solid theme-primary w-100", form="editForm") }}
+                    {{ cafe_form.submit(class="btn-solid theme-primary w-100", form="cafeForm") }}
                 </div>
             </aside>
         </div>
     </div>
 </main>
 
-<!-- Attribute editor drawer -->
 <dialog
         class="drawer drawer-end"
         tabindex="-1"
         id="attributeDrawer"
         aria-labelledby="attributeDrawerLabel"
 >
-
-    <!-- Fixed drawer header -->
     <div class="drawer-header">
-
         <div>
-            <h5 class="drawer-title" id="attributeDrawerLabel">
-                Café attributes
-            </h5>
-
-            <p class="fs-xs fg-3 mb-0">
-                Choose what this café offers.
-            </p>
+            <h5 class="drawer-title" id="attributeDrawerLabel">Café attributes</h5>
+            <p class="fs-xs fg-3 mb-0">Choose what this café offers.</p>
         </div>
-
-        <button
-                type="button"
-                class="btn-close"
-                data-bs-dismiss="drawer"
-                aria-label="Close"
-        ></button>
-
+        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
     </div>
 
-    <!-- Scrollable drawer content -->
     <div class="drawer-body attribute-drawer-body">
-
         <div class="d-flex justify-content-between align-items-center mb-4">
-
-            <p class="fs-sm fg-2 mb-0">
-                Select all that apply.
-            </p>
-
-            <button
-                    type="button"
-                    class="btn fs-sm"
-                    data-clear-attributes
-            >
-                Clear all
-            </button>
-
+            <p class="fs-sm fg-2 mb-0">Select all that apply.</p>
+            <button type="button" class="btn fs-sm" data-clear-attributes>Clear all</button>
         </div>
 
-        <!-- Search -->
         <div class="form-field mb-5">
-
-            <label class="form-label" for="attributeSearch">
-                Search attributes
-            </label>
-
+            <label class="form-label" for="attributeSearch">Search attributes</label>
             <input
                     type="search"
                     class="form-control"
@@ -791,7 +614,6 @@
                     placeholder="Search..."
                     autocomplete="off"
             >
-
         </div>
 
         {% set attribute_groups = [
@@ -800,145 +622,93 @@
         ("Payment methods", payment_attributes)
         ] %}
 
-        <!-- Attribute groups -->
         {% for group_title, attributes in attribute_groups %}
-
-        <fieldset
-                class="filter-drawer-group border-0 p-0 mb-5"
-                data-attribute-group
-        >
-
-            <legend class="fs-sm fw-semibold mb-3">
-                {{ group_title }}
-            </legend>
-
+        <fieldset class="filter-drawer-group border-0 p-0 mb-5" data-attribute-group>
+            <legend class="fs-sm fw-semibold mb-3">{{ group_title }}</legend>
             <div class="option-row d-flex flex-wrap gap-3">
-
                 {% for attribute in attributes %}
-
                 <label
                         class="btn-check btn-outline theme-primary"
                         data-attribute-option
                         data-attribute-name="{{ attribute.name }}"
                 >
-
                     <input
                             type="checkbox"
                             name="attribute_slugs"
                             value="{{ attribute.slug }}"
-                            form="editForm"
-                            {% if attribute.slug in selected_attribute_slugs %}
-                            checked
-                            {% endif %}
+                            form="cafeForm"
+                            {% if attribute.slug in selected_attribute_slugs %}checked{% endif %}
                     >
-
                     {{ attribute.name }}
-
                 </label>
-
                 {% endfor %}
-
             </div>
-
         </fieldset>
-
         {% endfor %}
 
         <div class="mt-6">
-
-            <button
-                    type="button"
-                    class="btn-solid theme-primary w-100"
-                    data-bs-dismiss="drawer"
-            >
+            <button type="button" class="btn-solid theme-primary w-100" data-bs-dismiss="drawer">
                 Done
             </button>
-
         </div>
-
     </div>
-
 </dialog>
 
 <script>
     (() => {
         const editor = document.querySelector("#attributeDrawer");
-
         if (!editor) return;
 
         const checkboxes = Array.from(
             editor.querySelectorAll('input[name="attribute_slugs"]')
         );
-
         const preview = document.querySelector("#selectedAttributePreview");
         const editButton = preview?.querySelector(".cafe-attributes__edit");
         const count = document.querySelector("#selectedAttributeCount");
         const search = document.querySelector("#attributeSearch");
-
         const clearButton = editor.querySelector("[data-clear-attributes]");
 
         if (!preview || !editButton || !count || !search || !clearButton) return;
 
         function updateAttributePreview() {
-            const selected = checkboxes.filter(
-                checkbox => checkbox.checked
-            );
-
-            // Remove only the generated attribute chips/empty message. Keep the
-            // Edit button and count in the same flex container so they flow
-            // immediately after the final chip.
+            const selected = checkboxes.filter(checkbox => checkbox.checked);
             preview.querySelectorAll(
                 "[data-attribute-chip], [data-attribute-empty]"
             ).forEach(element => element.remove());
 
             if (selected.length === 0) {
                 const emptyMessage = document.createElement("span");
-
                 emptyMessage.className = "fs-sm fg-3";
                 emptyMessage.dataset.attributeEmpty = "";
                 emptyMessage.textContent = "No attributes selected";
-
                 preview.insertBefore(emptyMessage, editButton);
             } else {
                 selected.forEach(checkbox => {
-                    const option = checkbox.closest(
-                        "[data-attribute-option]"
-                    );
-
+                    const option = checkbox.closest("[data-attribute-option]");
                     const chip = document.createElement("span");
-
                     chip.className = "chip";
                     chip.dataset.attributeChip = "";
-                    chip.textContent =
-                        option?.dataset.attributeName || checkbox.value;
-
+                    chip.textContent = option?.dataset.attributeName || checkbox.value;
                     preview.insertBefore(chip, editButton);
                 });
             }
-
             count.textContent = `${selected.length} selected`;
         }
 
         function filterAttributeOptions() {
             const query = search.value.trim().toLocaleLowerCase();
-
             editor.querySelectorAll("[data-attribute-group]").forEach(group => {
                 const options = Array.from(
                     group.querySelectorAll("[data-attribute-option]")
                 );
-
                 let visibleCount = 0;
-
                 options.forEach(option => {
                     const matches = option.dataset.attributeName
                         .toLocaleLowerCase()
                         .includes(query);
-
                     option.hidden = !matches;
-
                     if (matches) visibleCount++;
                 });
-
                 group.hidden = visibleCount === 0;
             });
         }
@@ -946,17 +716,14 @@
         checkboxes.forEach(checkbox => {
             checkbox.addEventListener("change", updateAttributePreview);
         });
-
         search.addEventListener("input", filterAttributeOptions);
-
         clearButton.addEventListener("click", () => {
             checkboxes.forEach(checkbox => {
                 checkbox.checked = false;
             });
-
             updateAttributePreview();
         });
-
     })();
 </script>
+
 {% endblock %}

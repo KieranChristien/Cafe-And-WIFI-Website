@@ -1180,7 +1180,7 @@ const initLocationPicker = () => {
 
     const mapZoomInput = document.getElementById('mapZoom')
 
-    const editForm = document.getElementById('editForm')
+    const editForm = document.getElementById('cafeForm')
 
     const timezoneInput = document.getElementById('timezone')
 
