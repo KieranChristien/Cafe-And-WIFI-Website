@@ -273,17 +273,32 @@ def range_validators(
         min_value: int | None = None,
         max_value: int | None = None,
         required: bool = False,
-        required_message: str | None = None
+        required_message: str | None = None,
 ) -> list:
-    validate_length_bounds(min_value, max_value)
+    if (
+            min_value is not None
+            and max_value is not None
+            and max_value < min_value
+    ):
+        raise ValueError("`min_value` cannot be greater than `max_value`.")
 
-    validators: list = required_validators(InputRequired, required_message) if required else [Optional()]
+    validators: list = (
+        required_validators(InputRequired, required_message)
+        if required
+        else [Optional()]
+    )
 
     if min_value is not None:
-        validators.append(NumberRange(min=min_value, message=f"Please use at least {min_value} characters."))
+        validators.append(NumberRange(
+            min=min_value,
+            message=f"Please choose a value of at least {min_value}.",
+        ))
 
     if max_value is not None:
-        validators.append(NumberRange(max=max_value, message=f"Please use {max_value} characters or fewer."))
+        validators.append(NumberRange(
+            max=max_value,
+            message=f"Please choose a value of {max_value} or less.",
+        ))
 
     return validators
 
@@ -296,19 +311,35 @@ def range_render_kw(
         required_message: str | None = None,
         autocomplete: Sequence[AutocompletePart] | Literal["on", "off"] | None = None,
 ) -> dict:
-    validate_length_bounds(min_value, max_value)
+    if (
+            min_value is not None
+            and max_value is not None
+            and max_value < min_value
+    ):
+        raise ValueError("`min_value` cannot be greater than `max_value`.")
     if step is not None and step <= 0:
-        raise ValueError("`step` cannot be less than or equal to zero.")
+        raise ValueError("`step` must be greater than zero.")
 
-    render_kw: dict = required_render_kw(required_message) if required else {}
+    render_kw: dict = (
+        required_render_kw(required_message)
+        if required
+        else {}
+    )
 
     if min_value is not None:
         render_kw["min"] = min_value
-        render_kw["data-msg-range-underflow"] = f"Range must be {min_value} or more."
+        render_kw["data-msg-range-underflow"] = (
+            f"Range must be {min_value} or more."
+        )
 
     if max_value is not None:
         render_kw["max"] = max_value
-        render_kw["data-msg-range-overflow"] = f"Range must be {max_value} or less."
+        render_kw["data-msg-range-overflow"] = (
+            f"Range must be {max_value} or less."
+        )
+
+    if step is not None:
+        render_kw["step"] = step
 
     if autocomplete is not None:
         render_kw["autocomplete"] = (
@@ -317,10 +348,7 @@ def range_render_kw(
             else " ".join(map(str, autocomplete))
         )
 
-    render_kw.update({
-        "type": "range",
-    })
-
+    render_kw["type"] = "range"
     return render_kw
 
 
@@ -696,6 +724,34 @@ def validate_manual_closed_message(form, field) -> None:
         raise ValidationError(MANUAL_CLOSED_MESSAGE_REQUIRED)
 
 
+SEATING_CHOICES = [
+    ("", "Select a seating range"),
+    ("0-10", "0–10 Seats"),
+    ("10-20", "10–20 Seats"),
+    ("20-30", "20–30 Seats"),
+    ("30-40", "30–40 Seats"),
+    ("40-50", "40–50 Seats"),
+    ("50+", "50+ Seats"),
+]
+
+SEATING_VALUES = {
+    value
+    for value, _label in SEATING_CHOICES
+    if value
+}
+
+
+def normalize_seating_value(value: str | None) -> str:
+    """Normalise stored seating ranges to one of the supported choices."""
+    if not value:
+        return ""
+
+    normalized = re.sub(r"\s+", "", str(value))
+    normalized = normalized.replace("–", "-").replace("—", "-")
+
+    return normalized if normalized in SEATING_VALUES else ""
+
+
 # ------------------------------------------------------------------------------------------------------
 # OPENING HOURS
 # ------------------------------------------------------------------------------------------------------
@@ -778,22 +834,77 @@ class CafeAddressForm(FlaskForm):
 class CafeForm(FlaskForm):
     name = StringField(
         "Cafe Name",
-        validators=string_validators(min_len=2, max_len=50),
-        render_kw=string_render_kw(min_len=2, max_len=50, placeholder="Your Cafe Name"),
+        validators=string_validators(
+            min_len=2,
+            max_len=50,
+            required=True,
+            required_message="Please enter the café name.",
+        ),
+        render_kw=string_render_kw(
+            min_len=2,
+            max_len=50,
+            required=True,
+            required_message="Please enter the café name.",
+            placeholder="Your Cafe Name",
+        ),
         filters=[strip_string],
     )
 
     overview = TextAreaField(
         "Overview",
-        validators=string_validators(max_len=20_000),
-        render_kw=string_render_kw(max_len=20_000),
+        validators=string_validators(
+            max_len=20_000,
+            required=True,
+            required_message="Please give the café an overview.",
+        ),
+        render_kw=string_render_kw(
+            max_len=20_000,
+            required=True,
+            required_message="Please give the café an overview.",
+        ),
         filters=[strip_string],
     )
 
     description = TextAreaField(
         "Short Description",
-        validators=string_validators(max_len=240),
-        render_kw=string_render_kw(max_len=240, placeholder="Write a short description of this café..."),
+        validators=string_validators(
+            max_len=240,
+            required=True,
+            required_message="Please give the café a description.",
+        ),
+        render_kw=string_render_kw(
+            max_len=240,
+            required=True,
+            required_message="Please give the café a description.",
+            placeholder="Write a short description of this café...",
+        ),
+        filters=[strip_string],
+    )
+
+    seats = SelectField(
+        "Seating Capacity",
+        choices=SEATING_CHOICES,
+        default="",
+        validators=[
+            DataRequired(
+                message="Please select the café's approximate seating capacity."
+            )
+        ],
+        render_kw={
+            "required": True,
+            "data-msg-required": "Please select the café's approximate seating capacity.",
+        },
+        filters=[normalize_seating_value],
+        validate_choice=True,
+    )
+
+    coffee_price = StringField(
+        "Coffee Price",
+        validators=string_validators(max_len=40),
+        render_kw=string_render_kw(
+            max_len=40,
+            placeholder="£ 2.50",
+        ),
         filters=[strip_string],
     )
 
