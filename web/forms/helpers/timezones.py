@@ -1,9 +1,10 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+
 from wtforms.validators import (
     DataRequired,
     Optional,
     ValidationError
 )
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from web.forms.helpers.common import required_render_kw, required_validators
 

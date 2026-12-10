@@ -7,7 +7,6 @@ so the owner can confirm it rather than being silently treated as a building.
 
 from __future__ import annotations
 
-import logging
 import re
 from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher

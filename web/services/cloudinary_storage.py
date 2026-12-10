@@ -2,10 +2,10 @@ import random
 import time
 import uuid
 import warnings
-
 from pathlib import Path
 from typing import Any
 
+from PIL import Image, UnidentifiedImageError
 from cloudinary import uploader
 from cloudinary.exceptions import (
     AuthorizationRequired,
@@ -14,11 +14,8 @@ from cloudinary.exceptions import (
     NotAllowed,
     NotFound,
 )
-
 from flask import current_app
-from PIL import Image, UnidentifiedImageError
 from werkzeug.datastructures import FileStorage
-
 
 # --------------------------------------------------
 # Configuration

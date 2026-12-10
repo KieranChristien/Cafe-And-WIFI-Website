@@ -1,8 +1,8 @@
 import math
 from datetime import datetime
+from typing import Literal, cast
 
 from flask import Blueprint, jsonify, render_template, request, url_for, abort
-from typing import Literal, cast
 
 from web.extensions import db, limiter
 from web.models.cafe import (

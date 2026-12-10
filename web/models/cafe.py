@@ -1,9 +1,10 @@
 from datetime import datetime, date, time
 from decimal import Decimal
+from typing import Literal, Optional
+
 from sqlalchemy import (Boolean, CheckConstraint, ForeignKey, Integer, Numeric, Select, String, Time, UniqueConstraint,
                         func, select, and_, or_, false, Text)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from typing import Literal, Optional
 
 from web.extensions import db
 from web.services.clock import get_current_time, get_local_time
