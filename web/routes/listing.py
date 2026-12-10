@@ -37,7 +37,7 @@ from web.services.geocoding import (
 )
 from web.services.overview import sanitize_overview
 from web.services.timezone import get_timezone_from_coordinates
-from web.utils import format_phone_number
+from web.services.phone_number import format_phone_number
 
 listing = Blueprint("listing", __name__)
 
