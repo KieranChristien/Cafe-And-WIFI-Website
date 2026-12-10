@@ -21,7 +21,7 @@ from web.forms import (
     CafeEditForm,
     CafeReviewForm,
 )
-from web.models import Cafe, CafeAttribute, CafeOpeningHour, CafePhoto, CafeReview
+from web.models.cafe import Cafe, CafeAttribute, CafeOpeningHour, CafePhoto, CafeReview
 from web.services.cloudinary_storage import (
     delete_image_file,
     upload_image_file,
@@ -328,7 +328,7 @@ def _get_verified_address() -> tuple[Decimal, Decimal, dict] | None:
             maximum=Decimal("180"),
         )
     except ValueError:
-        flash("Please select a valid café location on the map.", "error")
+        flash("Please select a valid café location on the map.", "errors")
         return None
 
     try:
@@ -337,12 +337,12 @@ def _get_verified_address() -> tuple[Decimal, Decimal, dict] | None:
             longitude=longitude,
         )
     except AddressNotFound as exc:
-        flash(str(exc), "error")
+        flash(str(exc), "errors")
         return None
     except GeocodingUnavailable:
         flash(
             "The address verification service is temporarily unavailable.",
-            "error",
+            "errors",
         )
         return None
 
@@ -365,7 +365,7 @@ def _upload_cafe_images(
         image_file,
         photo_files: list,
 ) -> tuple[dict | None, list[CafePhoto], list[dict], str | None]:
-    """Upload the cover and gallery images, cleaning up partial uploads on error."""
+    """Upload the cover and gallery images, cleaning up partial uploads on errors."""
     uploaded_image = None
     uploaded_assets: list[dict] = []
     photo_records: list[CafePhoto] = []
@@ -453,7 +453,7 @@ def _save_cafe(
     target = cafe if cafe is not None else Cafe()
 
     def render_error(message: str):
-        flash(message, "error")
+        flash(message, "errors")
         return _render_cafe_form(None if is_new else target, form, address_form)
 
     # 1. Resolve attributes and reject forged/unknown slugs.
@@ -698,17 +698,17 @@ def address_preview():
     form = CafeAddressForm()
     if not form.validate_on_submit():
         return jsonify({
-            "error": "Please enter a valid address.",
+            "errors": "Please enter a valid address.",
             "errors": form.errors,
         }), 400
 
     try:
         location = geocode_rough_address(form.address.data)
     except AddressNotFound as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"errors": str(exc)}), 404
     except GeocodingUnavailable:
         return jsonify({
-            "error": "The location service is unavailable."
+            "errors": "The location service is unavailable."
         }), 503
 
     return jsonify(location)
@@ -731,7 +731,7 @@ def timezone_preview():
         )
     except ValueError:
         return jsonify({
-            "error": "Please provide valid coordinates."
+            "errors": "Please provide valid coordinates."
         }), 400
 
     timezone_name = get_timezone_from_coordinates(
@@ -740,7 +740,7 @@ def timezone_preview():
     )
     if timezone_name is None:
         return jsonify({
-            "error": "Could not determine the time zone for this location."
+            "errors": "Could not determine the time zone for this location."
         }), 422
 
     return jsonify({"timezone": timezone_name})
@@ -760,7 +760,7 @@ def add():
 def edit(cafe_id: int):
     cafe = db.session.get(Cafe, cafe_id)
     if cafe is None:
-        flash("Cafe not found.", "error")
+        flash("Cafe not found.", "errors")
         return redirect(url_for("main.home"))
 
     return _handle_cafe_form(
@@ -775,7 +775,7 @@ def view(cafe_id: int):
     cafe = db.session.get(Cafe, cafe_id)
 
     if cafe is None:
-        flash("Cafe not found.", "error")
+        flash("Cafe not found.", "errors")
         return redirect(url_for("main.home"))
 
     overview_html = sanitize_overview(cafe.overview)

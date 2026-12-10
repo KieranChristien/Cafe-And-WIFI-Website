@@ -36,17 +36,41 @@
             <h1 class="fs-5xl fw-bold mb-4" style="letter-spacing:-.035em;text-wrap:balance">
                 Find the good places in London
             </h1>
-            <p class="fs-lg fg-2 mb-0">1,240 independent businesses, reviewed by people who actually live here.</p>
+            <p class="fs-lg fg-2 mb-0">{{ total_cafes }} independent businesses, reviewed by people who actually live here.</p>
         </div>
 
-        <div class="d-flex flex-wrap justify-content-center gap-3 mt-5">
-            <span class="fs-sm fg-3 me-1">Popular:</span>
-            <a class="chip" href="#results">specialty coffee</a>
-            <a class="chip" href="#results">natural wine</a>
-            <a class="chip" href="#results">open late</a>
-            <a class="chip" href="#results">dog friendly</a>
-            <a class="chip" href="#results">bike repair</a>
-        </div>
+        <form class="search-bar" role="search" onsubmit="return false">
+            <div class="form-control form-adorn">
+                <div class="form-adorn-icon">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                         aria-hidden="true">
+                        <circle cx="7" cy="7" r="4.5"/>
+                        <path d="m10.5 10.5 4 4" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <input type="search" class="form-ghost" placeholder="Enter cafe name…"
+                       aria-label="What are you looking for">
+            </div>
+
+            <button class="form-control combobox-toggle" type="button" data-bs-toggle="combobox" data-bs-search="true"
+                    data-bs-name="area" data-bs-placeholder="Any area">
+                <span class="combobox-value">Any area</span>
+                <svg class="combobox-caret" width="10" height="16" viewBox="0 0 10 16" fill="none"
+                     xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M0.46967 5.46967C0.762563 5.17678 1.23744 5.17678 1.53033 5.46967L5 8.93934L8.46967 5.46967C8.76256 5.17678 9.23744 5.17678 9.53033 5.46967C9.82322 5.76256 9.82322 6.23744 9.53033 6.53033L5.53033 10.5303C5.23744 10.8232 4.76256 10.8232 4.46967 10.5303L0.46967 6.53033C0.176777 6.23744 0.176777 5.76256 0.46967 5.46967Z"
+                          fill="currentcolor"/>
+                </svg>
+            </button>
+            <div class="menu">
+                <button class="menu-item" type="button" data-bs-value="centrum">Centrum</button>
+                <button class="menu-item" type="button" data-bs-value="patershol">Patershol</button>
+                <button class="menu-item" type="button" data-bs-value="dampoort">Dampoort</button>
+                <button class="menu-item" type="button" data-bs-value="ledeberg">Ledeberg</button>
+                <button class="menu-item" type="button" data-bs-value="rabot">Rabot</button>
+            </div>
+
+            <button class="btn-solid theme-primary btn-lg" type="submit">Search</button>
+        </form>
     </div>
 </section>
 
@@ -576,71 +600,6 @@
             </div>
 
             <div class="filter-drawer-group">
-                <h3 class="fs-sm fw-semibold mb-4">Opening hours</h3>
-
-                <div class="opening-filter-controls">
-                    <div class="form-control form-adorn opening-filter-date">
-                        <div class="form-adorn-icon">
-                            <svg width="16" height="16"
-                                 viewBox="0 0 16 16"
-                                 fill="none"
-                                 stroke="currentColor"
-                                 stroke-width="1.5"
-                                 aria-hidden="true">
-                                <rect x="2" y="3.5" width="12" height="11" rx="1.5"/>
-                                <path d="M5 2v3M11 2v3M2 7h12"/>
-                            </svg>
-                        </div>
-
-                        <input
-                                type="text"
-                                class="form-ghost"
-                                id="openDate"
-                                name="open_date"
-                                data-bs-toggle="datepicker"
-                                autocomplete="off"
-                                readonly
-                                placeholder="Choose a date…"
-                                value="{{ filters['open_date'] }}"
-                        >
-
-                        <button
-                                type="button"
-                                class="btn-icon btn-sm datepicker-clear"
-                                id="clearOpenDate"
-                                aria-label="Clear selected date"
-                                title="Clear date"
-                                hidden
-                        >
-                            <svg width="16" height="16"
-                                 viewBox="0 0 16 16"
-                                 fill="none"
-                                 stroke="currentColor"
-                                 stroke-width="1.8"
-                                 stroke-linecap="round"
-                                 aria-hidden="true">
-                                <path d="M4 4l8 8M12 4l-8 8"/>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <div class="opening-filter-now">
-                        <input
-                                type="checkbox"
-                                class="check"
-                                id="openNow"
-                                name="open_now"
-                                value="1"
-                                {% if filters.open_now %}checked{% endif %}
-                        >
-                        <label for="openNow">
-                            Open now
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="filter-drawer-group">
                 <h3 class="fs-sm fw-semibold mb-4">Amenities</h3>
 
 
@@ -678,6 +637,76 @@
                         {{ payment.name }}
                     </label>
                     {% endfor %}
+                </div>
+            </div>
+
+            <div class="filter-drawer-group">
+                <h3 class="fs-sm fw-semibold mb-4">Opening hours</h3>
+
+                <div class="form-field mb-4">
+                    <div class="form-check opening-filter-now">
+                        <label class="btn-check btn-outline theme-primary w-100" for="openNow">
+                            <input
+                                    type="checkbox"
+                                    class="check"
+                                    id="openNow"
+                                    name="open_now"
+                                    value="1"
+                                    {% if filters.open_now %}checked{% endif %}
+                            >
+                            Open Now
+                        </label>
+                    </div>
+                </div>
+
+                <div class="opening-filter-controls" id="openDateControl">
+                    <div class="form-control form-adorn opening-filter-date">
+                        <div class="form-adorn-icon">
+                            <svg width="16" height="16"
+                                 viewBox="0 0 16 16"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.5"
+                                 aria-hidden="true">
+                                <rect x="2" y="3.5" width="12" height="11" rx="1.5"/>
+                                <path d="M5 2v3M11 2v3M2 7h12"/>
+                            </svg>
+                        </div>
+
+                        <label class="form-label visually-hidden" for="openDate">
+                            Open Date
+                        </label>
+                        <input
+                                type="text"
+                                class="form-ghost"
+                                id="openDate"
+                                name="open_date"
+                                data-bs-toggle="datepicker"
+                                autocomplete="off"
+                                readonly
+                                placeholder="Choose a date…"
+                                value="{{ filters['open_date'] }}"
+                        >
+
+                        <button
+                                type="button"
+                                class="btn-icon btn-sm datepicker-clear"
+                                id="clearOpenDate"
+                                aria-label="Clear selected date"
+                                title="Clear date"
+                                hidden
+                        >
+                            <svg width="16" height="16"
+                                 viewBox="0 0 16 16"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 aria-hidden="true">
+                                <path d="M4 4l8 8M12 4l-8 8"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
 

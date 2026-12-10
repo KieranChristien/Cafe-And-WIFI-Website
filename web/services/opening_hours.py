@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from web.models import Cafe
+from web.models.cafe import Cafe
 from web.services.clock import get_local_time, get_current_time
 
 

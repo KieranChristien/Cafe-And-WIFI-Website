@@ -18,14 +18,14 @@ def commit_session(
         debug_message: str = "Database transaction failed.",
         integrity_debug_message: str | None = None,
         success_category: str = "success",
-        error_category: str = "error",
+        error_category: str = "errors",
 ) -> bool:
     """Flush and commit the current session, rolling back on DB errors.
 
     Args:
         success_message: Optional user-facing message flashed after a successful commit.
         error_message: User-facing message for general SQLAlchemy errors. Set to None
-            or an empty string to suppress the error flash.
+            or an empty string to suppress the errors flash.
         integrity_error_message: Optional user-facing message specifically for an
             IntegrityError. Defaults to ``error_message``. Set to an empty string to
             suppress this flash.

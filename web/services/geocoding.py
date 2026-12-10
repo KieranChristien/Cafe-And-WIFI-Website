@@ -33,7 +33,7 @@ class AddressNotFound(GeocodingError):
 
 
 class GeocodingUnavailable(GeocodingError):
-    """The geocoding provider could not be reached or returned an error."""
+    """The geocoding provider could not be reached or returned an errors."""
 
 
 # Match a leading house number, including common ranges such as 160-164
@@ -114,7 +114,7 @@ def _tomtom_results(
         )
 
         raise GeocodingUnavailable(
-            "The location service returned an error."
+            "The location service returned an errors."
         ) from exc
 
     except requests.RequestException as exc:
@@ -641,7 +641,7 @@ def search_address(
         status_code = error_response.status_code if error_response is not None else None
         response_body = error_response.text[:1500] if error_response is not None else ""
         logger.error(
-            "TomTom geocoding HTTP error: status=%r body=%r",
+            "TomTom geocoding HTTP errors: status=%r body=%r",
             status_code,
             response_body,
             exc_info=True,
@@ -654,7 +654,7 @@ def search_address(
         elif status_code == 400:
             message = "TomTom rejected the geocoding request. Check the application logs."
         else:
-            message = "The address verification service returned an error."
+            message = "The address verification service returned an errors."
         raise GeocodingUnavailable(message) from exc
     except requests.RequestException as exc:
         logger.exception("TomTom geocoding request failed.")

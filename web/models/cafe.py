@@ -244,6 +244,10 @@ class Cafe(db.Model):
         from web.services.opening_hours import get_next_closing_time
         return get_next_closing_time(self)
 
+    @classmethod
+    def get_total_count(cls) -> int:
+        return db.session.scalar(select(func.count(cls.id))) or 0
+
     # Attribute management
 
     def add_attribute(self, attribute: "CafeAttribute") -> bool:

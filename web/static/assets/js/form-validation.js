@@ -298,7 +298,7 @@ const validateField = (field) => {
     if (serverError && serverError.value === currentValue) {
         message = serverError.message
     } else {
-        // The user changed the field, so the old server error is stale.
+        // The user changed the field, so the old server errors is stale.
         serverErrors.delete(field)
 
         message = getValidationMessage(field)

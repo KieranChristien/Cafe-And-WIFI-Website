@@ -5,8 +5,16 @@ from flask import Blueprint, jsonify, render_template, request, url_for, abort
 from typing import Literal, cast
 
 from web.extensions import db, limiter
-from web.models import (Cafe, CafeAttribute, filter_by_attribute, get_attributes_from_slugs,
-                        get_review_stats, join_review_stats, filter_open_now, filter_open_on_date)
+from web.models.cafe import (
+    Cafe,
+    CafeAttribute,
+    filter_by_attribute,
+    get_attributes_from_slugs,
+    get_review_stats,
+    join_review_stats,
+    filter_open_now,
+    filter_open_on_date
+)
 
 main = Blueprint('main', __name__)
 
@@ -32,24 +40,24 @@ def _apply_sort(
 ):
     stmt = stmt.order_by(None)
 
-    if sort_by == "recently-added":
+    if bool(sort_by == "recently-added"):
         return stmt.order_by(Cafe.id.desc())
 
     stmt, average_rating, review_count = join_review_stats(stmt)
 
-    if sort_by == "top-rated":
+    if bool(sort_by == "top-rated"):
         return stmt.order_by(
             average_rating.desc(),
             review_count.desc(),
             Cafe.id.asc(),
         )
-    elif sort_by == "most-reviewed":
+    elif bool(sort_by == "most-reviewed"):
         return stmt.order_by(
             review_count.desc(),
             average_rating.desc(),
             Cafe.id.asc(),
         )
-    elif sort_by == "nearest":
+    elif bool(sort_by == "nearest"):
         if user_coordinates is None:
             return stmt.order_by(Cafe.id.asc())
 
@@ -306,6 +314,7 @@ def home():
 
     return render_template(
         "index.html",
+        total_cafes=Cafe.get_total_count(),
         cafes=cafes,
         map_locations=map_locations,
         user_coordinates=user_coordinates,

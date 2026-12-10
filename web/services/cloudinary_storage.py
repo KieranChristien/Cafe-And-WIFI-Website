@@ -63,7 +63,7 @@ def validate_image_file(
 
     Returns:
         None if valid.
-        A human-readable error message otherwise.
+        A human-readable errors message otherwise.
     """
 
     if file_storage is None or not file_storage.filename:
@@ -76,7 +76,7 @@ def validate_image_file(
 
         with warnings.catch_warnings():
             warnings.simplefilter(
-                "error",
+                "errors",
                 Image.DecompressionBombWarning,
             )
 
@@ -272,7 +272,7 @@ def delete_image_file(
 
     Returns:
         None on success.
-        An error message on failure.
+        An errors message on failure.
     """
 
     if not public_id:

@@ -707,7 +707,7 @@ const initOpenDatepicker = () => {
 
         // Update the visual disabled state.
         dateControl?.classList.toggle(
-            'is-disabled',
+            'visually-hidden',
             openNow
         )
 
@@ -1688,7 +1688,7 @@ const initShareButton = () => {
                     'Unable to copy URL. Please copy it from your address bar.'
             }
 
-            console.error('Share button error:', error)
+            console.error('Share button errors:', error)
         }
     })
 }
