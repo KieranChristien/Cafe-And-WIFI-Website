@@ -15,6 +15,9 @@ def test_wrong_http_method_returns_custom_405(client):
 
 
 def test_internal_error_returns_generic_500(app, client):
+    # Explicitly test production-style error handling.
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
     @app.get("/_test/internal-error")
     def internal_error():
         raise RuntimeError("Internal test exception")
