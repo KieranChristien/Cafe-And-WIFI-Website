@@ -1,0 +1,1 @@
+"""Café and Wifi test suite."""
