@@ -1693,3 +1693,41 @@ body:has(#listingPhotoLightbox[open]) {
     padding-top: 1.5rem;
     border-top: 1px solid var(--bs-border-color);
 }
+
+
+/* ---------------------------------------------------------------
+   Error pages
+   --------------------------------------------------------------- */
+
+body.error-page {
+    min-height: 100vh;
+    min-height: 100svh;
+
+    display: flex;
+    flex-direction: column;
+}
+
+/* Keep the header and footer at their natural heights. */
+body.error-page > .site-header,
+body.error-page > .site-footer {
+    flex: 0 0 auto;
+}
+
+/* Fill the available space between the header and footer. */
+body.error-page > .error-page__main {
+    flex: 1 0 auto;
+
+    display: grid;
+    place-items: center;
+
+    width: 100%;
+
+    padding: clamp(3rem, 8vh, 7rem) 1.5rem;
+}
+
+/* Keep the error message at a readable width. */
+.error-page__content {
+    width: 100%;
+    max-width: 44rem;
+    margin-inline: auto;
+}

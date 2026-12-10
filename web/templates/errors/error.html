@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 
+{% block body_class %}error-page{% endblock %}
+
 {% block content %}
 
-<main id="main" class="section">
-    <div class="containter">
-        <div class="mx-auto text-center" style="max-width: 44rem;">
+<main id="main" class="error-page__main">
 
-            <p class="text-uppercase small">
+    <div class="container">
+
+        <div class="error-page__content text-center">
+
+            <p class="eyebrow small mb-3">
                 Error {{ status_code }}
             </p>
 
@@ -17,16 +21,20 @@
             </p>
 
             <div class="mt-4">
+
                 <a
                         href="{{ url_for('main.home') }}"
                         class="btn-solid theme-primary"
                 >
                     Return to Cafés
                 </a>
+
             </div>
 
         </div>
+
     </div>
+
 </main>
 
 {% endblock %}
