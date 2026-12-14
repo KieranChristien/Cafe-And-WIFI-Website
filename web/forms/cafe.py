@@ -1,6 +1,8 @@
 import re
+from datetime import datetime
 
 from flask_wtf import FlaskForm
+from sqlalchemy import select, func
 from wtforms import (
     BooleanField,
     FieldList,
@@ -8,20 +10,33 @@ from wtforms import (
     Form,
     FormField,
     SelectField,
-    TimeField,
+    TimeField, SelectMultipleField, FloatField,
 )
-from wtforms.fields.simple import StringField, TextAreaField, SubmitField
+from wtforms.fields.simple import StringField, TextAreaField, SubmitField, HiddenField
 from wtforms.validators import (
     DataRequired,
-    ValidationError
+    Optional,
+    ValidationError, NumberRange,
 )
+from wtforms.widgets import CheckboxInput
 
+from web import db
 from web.forms.helpers.common import strip_string
 from web.forms.helpers.contact import phone_render_kw, phone_validators
 from web.forms.helpers.files import file_render_kw, file_validators
+from web.forms.helpers.numbers import range_render_kw, range_validators
 from web.forms.helpers.strings import string_render_kw, string_validators
-from web.forms.helpers.timezones import TIMEZONE_CHOICES, timezone_render_kw, timezone_validators
-from web.forms.helpers.urls import url_render_kw, url_validators, validate_image_url_scheme
+from web.forms.helpers.timezones import (
+    TIMEZONE_CHOICES,
+    timezone_render_kw,
+    timezone_validators,
+)
+from web.forms.helpers.urls import (
+    url_render_kw,
+    url_validators,
+    validate_image_url_scheme,
+)
+from web.models import Cafe, CafeAttribute
 
 # ------------------------------------------------------------------------------------------------------
 # CAFE FORM HELPERS
@@ -72,7 +87,7 @@ def validate_opening_time(form, field) -> None:
 
     if field.data is None:
         raise ValidationError(
-            "Enter an opening time or mark this day as closed."
+            "Enter an opening time or mark this day as closed.",
         )
 
 
@@ -82,12 +97,12 @@ def validate_closing_time(form, field) -> None:
 
     if field.data is None:
         raise ValidationError(
-            "Enter a closing time or mark this day as closed."
+            "Enter a closing time or mark this day as closed.",
         )
 
     if field.data == form.opens_at.data:
         raise ValidationError(
-            "Closing time must differ from opening time."
+            "Closing time must differ from opening time.",
         )
 
 
@@ -175,12 +190,13 @@ class CafeForm(FlaskForm):
         default="",
         validators=[
             DataRequired(
-                message="Please select the café's approximate seating capacity."
-            )
+                message="Please select the café's approximate seating capacity.",
+            ),
         ],
         render_kw={
             "required": True,
-            "data-msg-required": "Please select the café's approximate seating capacity.",
+            "data-msg-required": "Please select the café's approximate seating "
+                                 "capacity.",
         },
         filters=[normalize_seating_value],
         validate_choice=True,
@@ -212,7 +228,7 @@ class CafeForm(FlaskForm):
     )
 
     is_manually_closed = BooleanField(
-        "Manually Closed"
+        "Manually Closed",
     )
 
     manual_closed_message = SelectField(
@@ -291,3 +307,230 @@ class CafeAddForm(CafeForm):
 
 class CafeEditForm(CafeForm):
     submit = SubmitField("Save Changes")
+
+
+class CafeSearchForm(FlaskForm):
+    class Meta:
+        csrf = False
+
+    name = StringField(
+        "Cafe Name",
+        validators=string_validators(
+            min_len=2,
+            max_len=50,
+        ),
+        render_kw=string_render_kw(
+            min_len=2,
+            max_len=50,
+            placeholder="Enter café name...",
+        ),
+        filters=[strip_string],
+    )
+
+    location = SelectField(
+        "Location",
+        validators=[
+            Optional(),
+        ],
+        render_kw={
+            "aria-label": "Select a café location",
+        },
+        validate_choice=True,
+    )
+
+    submit = SubmitField("Search")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        locations = db.session.scalars(
+            select(Cafe.location)
+            .where(
+                Cafe.location.is_not(None),
+                func.trim(Cafe.location) != "",
+            )
+            .distinct(),
+        ).all()
+
+        # Remove whitespace and duplicate locations.
+        locations_by_key = {}
+
+        for location in locations:
+            location = location.strip()
+
+            if location:
+                locations_by_key.setdefault(
+                    location.casefold(),
+                    location,
+                )
+
+        # Keep the dropdown alphabetically organised.
+        sorted_locations = sorted(
+            locations_by_key.values(),
+            key=str.casefold,
+        )
+
+        self.location.choices = [
+            ("", "Any area"),
+            *[
+                (location, location)
+                for location in sorted_locations
+            ],
+        ]
+
+
+def validate_filter_open_date(form, field) -> None:
+    if not field.data:
+        return
+
+    try:
+        datetime.strptime(field.data, "%d/%m/%Y")
+    except ValueError as exc:
+        raise ValidationError(
+            "Please select a valid opening date.",
+        ) from exc
+
+
+class CheckboxSelectMultipleField(SelectMultipleField):
+    option_widget = CheckboxInput()
+
+
+class CafeFilterForm(FlaskForm):
+
+    class Meta:
+        csrf = False
+
+    # --------------------------------------------------
+    # Minimum rating
+    # --------------------------------------------------
+
+    rating = FloatField(
+        "Minimum rating",
+        default=0,
+        validators=range_validators(
+            min_value=0,
+            max_value=5,
+        ),
+        render_kw=range_render_kw(
+            min_value=0,
+            max_value=5,
+            step=0.5,
+        ),
+    )
+
+    # --------------------------------------------------
+    # Price
+    # --------------------------------------------------
+
+    # --------------------------------------------------
+    # Seating
+    # --------------------------------------------------
+
+    seats = SelectField(
+        "Seating Capacity",
+        choices=SEATING_CHOICES,
+        default="",
+        validators=[Optional()],
+        filters=[normalize_seating_value],
+        validate_choice=True,
+    )
+
+    # --------------------------------------------------
+    # Features
+    # --------------------------------------------------
+
+    features = CheckboxSelectMultipleField(
+        "Features",
+        choices=[],
+        validators=[Optional()],
+        validate_choice=True,
+    )
+
+    # --------------------------------------------------
+    # Amenities
+    # --------------------------------------------------
+
+    amenities = CheckboxSelectMultipleField(
+        "Amenities",
+        choices=[],
+        validators=[Optional()],
+        validate_choice=True,
+    )
+
+    # --------------------------------------------------
+    # Payment methods
+    # --------------------------------------------------
+
+    payments = CheckboxSelectMultipleField(
+        "Payment",
+        choices=[],
+        validators=[Optional()],
+        validate_choice=True,
+    )
+
+    # --------------------------------------------------
+    # Opening hours
+    # --------------------------------------------------
+
+    open_now = BooleanField(
+        "Open Now",
+    )
+
+    open_date = StringField(
+        "Open Date",
+        validators=[
+            Optional(),
+            validate_filter_open_date,
+        ],
+        filters=[strip_string],
+        render_kw={
+            "type": "text",
+            "autocomplete": "off",
+            "readonly": True,
+            "placeholder": "Choose a date…",
+            "data-bs-toggle": "datepicker",
+        },
+    )
+
+    # --------------------------------------------------
+    # Preserve existing search and page state
+    # --------------------------------------------------
+
+    filters_applied = HiddenField()
+
+    sort_by = HiddenField()
+
+    user_latitude = HiddenField()
+
+    user_longitude = HiddenField()
+
+    # --------------------------------------------------
+    # Dynamic database choices
+    # --------------------------------------------------
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.features.choices = self._get_attribute_choices(
+            "feature",
+        )
+
+        self.amenities.choices = self._get_attribute_choices(
+            "amenity",
+        )
+
+        self.payments.choices = self._get_attribute_choices(
+            "payment",
+        )
+
+    @staticmethod
+    def _get_attribute_choices(category: str) -> list[tuple[str, str]]:
+        attributes = CafeAttribute.get_by_category(category)
+
+        return [
+            (attribute.slug, attribute.name)
+            for attribute in sorted(
+                attributes,
+                key=lambda attribute: attribute.name.casefold(),
+            )
+        ]

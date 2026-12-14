@@ -1,5 +1,68 @@
 {% extends "base.html" %}
 
+{% macro query_url(page=none, sort_by=none, remove_param=none, remove_value=none) -%}
+{% set args = request.args.to_dict(flat=False) %}
+
+{# Values that should be omitted from the query string. #}
+{% set defaults = {
+'page': '1',
+'sort_by': 'top-rated',
+'rating': '0'
+} %}
+
+{# Update the page, or reset to the first page. #}
+{% if page is not none %}
+{% set _ = args.update({'page': [page]}) %}
+{% else %}
+{% set _ = args.pop('page', none) %}
+{% endif %}
+
+{# Remove an entire parameter or one value from a repeated parameter. #}
+{% if remove_param is not none %}
+{% if remove_value is none %}
+{% set _ = args.pop(remove_param, none) %}
+{% else %}
+{% set remaining = args.get(remove_param, [])
+| reject('equalto', remove_value)
+| list
+%}
+
+{% if remaining %}
+{% set _ = args.update({remove_param: remaining}) %}
+{% else %}
+{% set _ = args.pop(remove_param, none) %}
+{% endif %}
+{% endif %}
+{% endif %}
+
+{# Change sorting without losing the existing filters. #}
+{% if sort_by is not none %}
+{% set _ = args.update({'sort_by': [sort_by]}) %}
+{% endif %}
+
+{# Remove empty values and values matching their defaults. #}
+{% for key in args.keys() | list %}
+{% set remaining = [] %}
+
+{% for value in args.get(key, []) %}
+{% set value_text = value|string|trim %}
+
+{% if value_text and (key not in defaults or value_text != defaults[key]) %}
+{% set _ = remaining.append(value) %}
+{% endif %}
+{% endfor %}
+
+{% if remaining %}
+{% set _ = args.update({key: remaining}) %}
+{% else %}
+{% set _ = args.pop(key, none) %}
+{% endif %}
+{% endfor %}
+
+{{ url_for('main.home', **args) }}
+{%- endmacro %}
+
+
 {% macro dismiss_filter(label, href) %}
 <a
         class="chip-dismiss"
@@ -36,10 +99,15 @@
             <h1 class="fs-5xl fw-bold mb-4" style="letter-spacing:-.035em;text-wrap:balance">
                 Find the good places in London
             </h1>
-            <p class="fs-lg fg-2 mb-0">{{ total_cafes }} independent businesses, reviewed by people who actually live here.</p>
+            <p class="fs-lg fg-2 mb-0">{{ total_cafes }} independent businesses, reviewed by people who actually live
+                here.</p>
         </div>
 
-        <form class="search-bar" role="search" onsubmit="return false">
+        <form class="search-bar"
+              role="search"
+              method="GET"
+              action="{{ url_for('main.home') }}"
+        >
             <div class="form-control form-adorn">
                 <div class="form-adorn-icon">
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -48,12 +116,11 @@
                         <path d="m10.5 10.5 4 4" stroke-linecap="round"/>
                     </svg>
                 </div>
-                <input type="search" class="form-ghost" placeholder="Enter cafe name…"
-                       aria-label="What are you looking for">
+                {{ search_form.name(type="search", class="form-ghost") }}
             </div>
 
             <button class="form-control combobox-toggle" type="button" data-bs-toggle="combobox" data-bs-search="true"
-                    data-bs-name="area" data-bs-placeholder="Any area">
+                    data-bs-name="location" data-bs-placeholder="Any area">
                 <span class="combobox-value">Any area</span>
                 <svg class="combobox-caret" width="10" height="16" viewBox="0 0 10 16" fill="none"
                      xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -62,11 +129,16 @@
                 </svg>
             </button>
             <div class="menu">
-                <button class="menu-item" type="button" data-bs-value="centrum">Centrum</button>
-                <button class="menu-item" type="button" data-bs-value="patershol">Patershol</button>
-                <button class="menu-item" type="button" data-bs-value="dampoort">Dampoort</button>
-                <button class="menu-item" type="button" data-bs-value="ledeberg">Ledeberg</button>
-                <button class="menu-item" type="button" data-bs-value="rabot">Rabot</button>
+                {% for value, label in search_form.location.choices %}
+                {% if value %}
+                <button class="menu-item{% if search_form.location.data == value %} selected{% endif %}"
+                        type="button"
+                        data-bs-value="{{ value }}"
+                        aria-selected="{{ 'true' if search_form.location.data == value else 'false' }}">
+                    {{ label }}
+                </button>
+                {% endif %}
+                {% endfor %}
             </div>
 
             <button class="btn-solid theme-primary btn-lg" type="submit">Search</button>
@@ -106,15 +178,37 @@
                         Filters
                     </button>
 
-                    <button class="btn-outline theme-secondary btn-sm" type="button" data-bs-toggle="menu"
+                    {% set sort_labels = {
+                    "top-rated": "Top rated",
+                    "most-reviewed": "Most reviewed",
+                    "nearest": "Nearest",
+                    "recently-added": "Recently added"
+                    } %}
+
+                    {% set current_sort = filter_form.sort_by.data or "top-rated" %}
+
+                    <button class="btn-outline theme-secondary btn-sm"
+                            type="button"
+                            data-bs-toggle="menu"
                             aria-expanded="false">
-                        {{ sort_label }}
+                        {{ sort_labels.get(current_sort, "Top rated") }}
                     </button>
                     <div class="menu">
-                        <a class="menu-item" href="{{ sort_by_url('top-rated') }}#results">Top rated</a>
-                        <a class="menu-item" href="{{ sort_by_url('most-reviewed') }}#results">Most reviewed</a>
-                        <a class="menu-item" href="{{ sort_by_url('nearest') }}#results" data-nearest-sort>Nearest</a>
-                        <a class="menu-item" href="{{ sort_by_url('recently-added') }}#results">Recently added</a>
+                        <a class="menu-item" href="{{ query_url(sort_by='top-rated') }}#results">
+                            Top rated
+                        </a>
+
+                        <a class="menu-item" href="{{ query_url(sort_by='most-reviewed') }}#results">
+                            Most reviewed
+                        </a>
+
+                        <a class="menu-item" href="{{ query_url(sort_by='nearest') }}#results" data-nearest-sort>
+                            Nearest
+                        </a>
+
+                        <a class="menu-item" href="{{ query_url(sort_by='recently-added') }}#results">
+                            Recently added
+                        </a>
 
                         <span
                                 id="nearestSortStatus"
@@ -132,7 +226,7 @@
                         Open now
                         {{ dismiss_filter(
                             'open_now',
-                            remove_filter_url('open_now')
+                            query_url(remove_param='open_now')
                         ) }}
                     </span>
                     {% elif filters.open_date %}
@@ -140,7 +234,7 @@
                         {{ filters.open_date }}
                         {{ dismiss_filter(
                             'open_date',
-                            remove_filter_url('open_date')
+                            query_url(remove_param='open_date')
                         ) }}
                     </span>
                     {% endif %}
@@ -149,7 +243,7 @@
                         {{ filters.rating }}★ and up
                         {{ dismiss_filter(
                             'rating',
-                            remove_filter_url('rating')
+                            query_url(remove_param='rating')
                         ) }}
                     </span>
                     {% endif %}
@@ -159,7 +253,7 @@
                         {{ price }}
                         {{ dismiss_filter(
                             'price',
-                            remove_filter_url('price', price)
+                            query_url(remove_param='price')
                         ) }}
                     </span>
                     {% endfor %}
@@ -168,8 +262,8 @@
                     <span class="chip">
                         {{ feature.name }}
                         {{ dismiss_filter(
-                            feature.name,
-                            remove_filter_url('features', feature.slug)
+                            'features',
+                            query_url(remove_param='features', remove_value=feature.slug)
                         ) }}
                     </span>
                     {% endfor %}
@@ -178,8 +272,8 @@
                     <span class="chip">
                         {{ amenity.name }}
                         {{ dismiss_filter(
-                            amenity.name,
-                            remove_filter_url('amenities', amenity.slug)
+                            'amenities',
+                            query_url(remove_param='amenities', remove_value=amenity.slug)
                         ) }}
                     </span>
                     {% endfor %}
@@ -189,7 +283,7 @@
                         {{ payment.name }}
                         {{ dismiss_filter(
                             payment.name,
-                            remove_filter_url('payments', payment.slug)
+                            query_url(remove_param='payments', remove_value=payment.slug)
                         ) }}
                     </span>
                     {% endfor %}
@@ -321,6 +415,12 @@
                                     <span aria-hidden="true">
                                         ·
                                     </span>
+                                    <span>
+                                        {{ cafe.seats }} Seats
+                                    </span>
+                                    <span aria-hidden="true">
+                                        ·
+                                    </span>
                                     €€€
                                 </p>
                             </div>
@@ -335,9 +435,11 @@
                         <!-- Previous -->
                         <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
                             {% if pagination.has_prev %}
-                            <a class="page-link"
-                               href="{{ pagination_url(pagination.prev_num) }}"
-                               rel="prev">
+                            <a
+                                    class="page-link"
+                                    href="{{ query_url(page=pagination.prev_num) }}"
+                                    rel="prev"
+                            >
                                 Previous
                             </a>
                             {% else %}
@@ -355,11 +457,13 @@
                         {% if page_num %}
 
                         <li class="page-item {% if page_num == pagination.page %}active{% endif %}">
-                            <a class="page-link"
-                               href="{{ pagination_url(page_num) }}"
-                               {% if page_num== pagination.page %}
-                               aria-current="page"
-                               {% endif %}>
+                            <a
+                                    class="page-link"
+                                    href="{{ query_url(page=page_num) }}"
+                                    {% if page_num== pagination.page %}
+                                    aria-current="page"
+                                    {% endif %}
+                            >
                                 {{ page_num }}
                             </a>
                         </li>
@@ -377,9 +481,11 @@
                         <!-- Next -->
                         <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
                             {% if pagination.has_next %}
-                            <a class="page-link"
-                               href="{{ pagination_url(pagination.next_num) }}"
-                               rel="next">
+                            <a
+                                    class="page-link"
+                                    href="{{ query_url(page=pagination.next_num) }}"
+                                    rel="next"
+                            >
                                 Next
                             </a>
                             {% else %}
@@ -507,26 +613,19 @@
                 action="{{ url_for('main.home', _anchor='results') }}"
                 data-count-url="{{ url_for('main.cafe_count') }}"
         >
-            <input type="hidden" name="filters_applied" value="1">
-
             <div class="filter-drawer-group">
                 <h3 class="fs-sm fw-semibold mb-4">Minimum rating</h3>
                 <div class="form-range" data-bs-bubble>
-                    <input
-                            type="range"
-                            class="form-range-input"
-                            id="ratingRange"
-                            name="rating"
-                            min="0"
-                            max="5"
-                            step="0.5"
-                            value="{{ filters.rating if filters.rating else '0' }}"
-                            aria-label="Minimum rating">
+                    {{ filter_form.rating(
+                    class_="form-range-input",
+                    id="ratingRange",
+                    aria_label="Minimum rating"
+                    ) }}
                 </div>
                 <p class="fs-xs fg-3 mb-0">
                     <strong class="fg-1" id="ratingOut">
-                        {% if filters.rating is not none %}
-                        {{ "%.1f"|format(filters.rating) }} stars and up
+                        {% if filter_form.rating.data %}
+                        {{ "%.1f"|format(filter_form.rating.data) }} stars and up
                         {% else %}
                         Any rating
                         {% endif %}
@@ -535,20 +634,10 @@
             </div>
 
             <div class="filter-drawer-group">
-                <h3 class="fs-sm fw-semibold mb-4">Price</h3>
-                <div class="option-row d-flex flex-wrap gap-3">
-                    <label class="btn-check btn-outline theme-primary">
-                        <input type="checkbox" name="price" value="€" {% if '€' in filters.prices %}checked{% endif %}>
-                        €
-                    </label>
-                    <label class="btn-check btn-outline theme-primary">
-                        <input type="checkbox" name="price" value="€€" {% if '€€' in filters.prices %}checked{% endif
-                        %}> €€
-                    </label>
-                    <label class="btn-check btn-outline theme-primary">
-                        <input type="checkbox" name="price" value="€€€" {% if '€€€' in filters.prices %}checked{% endif
-                        %}> €€€
-                    </label>
+                <h3 class="fs-sm fw-semibold mb-4">Seating Availability</h3>
+
+                <div class="form-field mb-4">
+                    {{ filter_form.seats(class="fg-2 fs-sm mb-1 form-control") }}
                 </div>
             </div>
 
@@ -560,7 +649,14 @@
                             data-bs-chips
                             data-bs-create-on-blur="false"
                             data-bs-separator=""
-                            data-feature-options='{{ feature_options | tojson }}'
+                            data-feature-options='[
+                                {% for slug, name in filter_form.features.choices if slug %}
+                                    {
+                                        "slug": {{ slug | tojson }},
+                                        "name": {{ name | tojson }}
+                                    }{% if not loop.last %},{% endif %}
+                                {% endfor %}
+                            ]'
                     >
                         <label class="chip-input-label visually-hidden" for="featureInput">
                             Features
@@ -604,19 +700,18 @@
 
 
                 <div class="option-row d-flex flex-wrap gap-3">
-                    {% for amenity in cafe_amenities %}
-                    <label class="btn-check btn-outline theme-primary" for="amenity-{{ amenity.slug }}">
-                        <input
-                                type="checkbox"
-                                class="check"
-                                id="amenity-{{ amenity.slug }}"
-                                name="amenities"
-                                value="{{ amenity.slug }}"
-                                {% if amenity in filters.amenities %}checked{% endif %}
-                        >
-                        {{ amenity.name }}
+
+                    {% for amenity in filter_form.amenities %}
+
+                    <label class="btn-check btn-outline theme-primary"
+                           for="{{ amenity.id }}">
+                        {{ amenity(class_="check") }}
+
+                        {{ amenity.label.text }}
                     </label>
+
                     {% endfor %}
+
                 </div>
             </div>
 
@@ -624,19 +719,18 @@
                 <h3 class="fs-sm fw-semibold mb-4">Payment</h3>
 
                 <div class="option-row d-flex flex-wrap gap-3">
-                    {% for payment in cafe_payments %}
-                    <label class="btn-check btn-outline theme-primary" for="payment-{{ payment.slug }}">
-                        <input
-                                type="checkbox"
-                                class="check"
-                                id="payment-{{ payment.slug }}"
-                                name="payments"
-                                value="{{ payment.slug }}"
-                                {% if payment in filters.payments %}checked{% endif %}
-                        >
-                        {{ payment.name }}
+
+                    {% for payment in filter_form.payments %}
+
+                    <label class="btn-check btn-outline theme-primary"
+                           for="{{ payment.id }}">
+                        {{ payment(class_="check") }}
+
+                        {{ payment.label.text }}
                     </label>
+
                     {% endfor %}
+
                 </div>
             </div>
 
@@ -646,14 +740,12 @@
                 <div class="form-field mb-4">
                     <div class="form-check opening-filter-now">
                         <label class="btn-check btn-outline theme-primary w-100" for="openNow">
-                            <input
-                                    type="checkbox"
-                                    class="check"
-                                    id="openNow"
-                                    name="open_now"
-                                    value="1"
-                                    {% if filters.open_now %}checked{% endif %}
-                            >
+                            {{ filter_form.open_now(
+                            class_="check",
+                            id="openNow",
+                            value="1"
+                            ) }}
+
                             Open Now
                         </label>
                     </div>
@@ -673,20 +765,10 @@
                             </svg>
                         </div>
 
-                        <label class="form-label visually-hidden" for="openDate">
-                            Open Date
-                        </label>
-                        <input
-                                type="text"
-                                class="form-ghost"
-                                id="openDate"
-                                name="open_date"
-                                data-bs-toggle="datepicker"
-                                autocomplete="off"
-                                readonly
-                                placeholder="Choose a date…"
-                                value="{{ filters['open_date'] }}"
-                        >
+                        {{ filter_form.open_date(
+                        class_="form-ghost",
+                        id="openDate"
+                        ) }}
 
                         <button
                                 type="button"
@@ -710,17 +792,27 @@
                 </div>
             </div>
 
-            <input type="hidden" name="sort_by" value="{{ sort_by }}">
+            {{ filter_form.filters_applied(value="1") }}
 
-            {% if user_coordinates %}
-            <input type="hidden"
-                   name="user_latitude"
-                   value="{{ user_coordinates[0] }}">
+            {{ filter_form.sort_by() }}
 
-            <input type="hidden"
-                   name="user_longitude"
-                   value="{{ user_coordinates[1] }}">
+            {% if filter_form.user_latitude.data is not none
+            and filter_form.user_longitude.data is not none %}
+            {{ filter_form.user_latitude() }}
+            {{ filter_form.user_longitude() }}
             {% endif %}
+
+            <input
+                    type="hidden"
+                    name="name"
+                    value="{{ search_form.name.data or '' }}"
+            >
+
+            <input
+                    type="hidden"
+                    name="location"
+                    value="{{ search_form.location.data or '' }}"
+            >
 
             <button
                     class="btn-solid theme-primary w-100 mt-6"
@@ -816,5 +908,33 @@
             });
         }
     })();
+
+    document.querySelectorAll('form[method="GET"]').forEach(form => {
+        form.addEventListener('formdata', event => {
+            const formData = event.formData;
+
+            const defaults = {
+                sort_by: 'top-rated',
+                rating: '0'
+            };
+
+            // Process each parameter independently, preserving repeated values.
+            for (const key of new Set(formData.keys())) {
+                const remaining = formData.getAll(key).filter(value => {
+                    const valueText = String(value).trim();
+
+                    return valueText !== '' &&
+                        (defaults[key] === undefined ||
+                            valueText !== defaults[key]);
+                });
+
+                formData.delete(key);
+
+                for (const value of remaining) {
+                    formData.append(key, value);
+                }
+            }
+        });
+    });
 </script>
 {% endblock %}
