@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from decimal import Decimal
 
 from flask_wtf import FlaskForm
 from sqlalchemy import select, func
@@ -10,7 +11,7 @@ from wtforms import (
     Form,
     FormField,
     SelectField,
-    TimeField, SelectMultipleField, FloatField,
+    TimeField, SelectMultipleField, FloatField, DecimalField,
 )
 from wtforms.fields.simple import StringField, TextAreaField, SubmitField, HiddenField
 from wtforms.validators import (
@@ -42,6 +43,9 @@ from web.models import Cafe, CafeAttribute
 # CAFE FORM HELPERS
 # ------------------------------------------------------------------------------------------------------
 MANUAL_CLOSED_MESSAGE_REQUIRED = "Please select a closure reason."
+PRICE_MIN = Decimal("0.00")
+PRICE_MAX = Decimal("10.00")
+PRICE_STEP = Decimal("0.05")
 
 
 def validate_manual_closed_message(form, field) -> None:
@@ -202,14 +206,23 @@ class CafeForm(FlaskForm):
         validate_choice=True,
     )
 
-    coffee_price = StringField(
+    coffee_price = DecimalField(
         "Coffee Price",
-        validators=string_validators(max_len=40),
-        render_kw=string_render_kw(
-            max_len=40,
-            placeholder="£ 2.50",
+        places=2,
+        validators=range_validators(
+            min_value=PRICE_MIN,
+            max_value=PRICE_MAX,
+            required=True,
+            required_message="Please enter your average coffee price.",
         ),
-        filters=[strip_string],
+        render_kw={
+            **range_render_kw(
+                min_value=PRICE_MIN,
+                max_value=PRICE_MAX,
+                step=Decimal("0.01"),
+            ),
+            "inputmode": "decimal",
+        },
     )
 
     phone_number = StringField(
@@ -422,6 +435,42 @@ class CafeFilterForm(FlaskForm):
     # Price
     # --------------------------------------------------
 
+    coffee_price_min = DecimalField(
+        "Minimum coffee price",
+        places=2,
+        default=PRICE_MIN,
+        validators=range_validators(
+            min_value=PRICE_MIN,
+            max_value=PRICE_MAX,
+        ),
+        render_kw={
+            **range_render_kw(
+                min_value=PRICE_MIN,
+                max_value=PRICE_MAX,
+                step=PRICE_STEP,
+            ),
+            "inputmode": "decimal",
+        },
+    )
+
+    coffee_price_max = DecimalField(
+        "Maximum coffee price",
+        places=2,
+        default=PRICE_MAX,
+        validators=range_validators(
+            min_value=PRICE_MIN,
+            max_value=PRICE_MAX,
+        ),
+        render_kw={
+            **range_render_kw(
+                min_value=PRICE_MIN,
+                max_value=PRICE_MAX,
+                step=PRICE_STEP,
+            ),
+            "inputmode": "decimal",
+        },
+    )
+
     # --------------------------------------------------
     # Seating
     # --------------------------------------------------
@@ -523,6 +572,30 @@ class CafeFilterForm(FlaskForm):
             "payment",
         )
 
+    @property
+    def default_values(self) -> dict[str, str]:
+        """Return the declared defaults for fields used in filter URLs."""
+        field_names = (
+            "sort_by",
+            "rating",
+            "coffee_price_min",
+            "coffee_price_max",
+        )
+
+        defaults = {}
+
+        for name in field_names:
+            field = self._fields[name]
+            value = field.default
+
+            # WTForms permits callable defaults.
+            if callable(value):
+                value = value()
+
+            defaults[name] = "" if value is None else str(value)
+
+        return defaults
+
     @staticmethod
     def _get_attribute_choices(category: str) -> list[tuple[str, str]]:
         attributes = CafeAttribute.get_by_category(category)
@@ -534,3 +607,25 @@ class CafeFilterForm(FlaskForm):
                 key=lambda attribute: attribute.name.casefold(),
             )
         ]
+
+    def validate(self, extra_validators=None):
+        valid = super().validate(
+            extra_validators=extra_validators,
+        )
+
+        minimum = self.coffee_price_min.data
+        maximum = self.coffee_price_max.data
+
+        if (
+                minimum is not None
+                and maximum is not None
+                and maximum < minimum
+        ):
+            self.coffee_price_max.errors = [
+                *self.coffee_price_max.errors,
+                "Maximum coffee price must be greater than "
+                "or equal to minimum coffee price.",
+            ]
+            valid = False
+
+        return valid

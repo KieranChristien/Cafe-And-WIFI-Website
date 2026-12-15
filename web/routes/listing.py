@@ -526,10 +526,8 @@ def _save_cafe(
         "name": (form.name.data or "").strip(),
         "description": (form.description.data or "").strip() or None,
         "overview": sanitize_overview(form.overview.data),
-        # The existing model column is String(250); persist the slider's integer as text.
         "seats": form.seats.data,
-        # Keep the currency with the amount because the model has no currency column.
-        "coffee_price": (form.coffee_price.data or "").strip() or None,
+        "coffee_price": form.coffee_price.data,
         "phone_number": (form.phone_number.data or "").strip() or None,
         "address_line_1": address["address_line_1"],
         "address_line_2": address["address_line_2"],

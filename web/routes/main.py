@@ -7,7 +7,8 @@ from sqlalchemy import func
 
 from web.extensions import db, limiter
 from web.forms import CafeSearchForm
-from web.forms.cafe import CafeFilterForm
+from web.forms.cafe import CafeFilterForm, PRICE_MIN, PRICE_MAX
+from web.forms.helpers.strings import escape_like
 from web.models.cafe import (
     Cafe,
     filter_by_attribute,
@@ -94,8 +95,13 @@ def _get_filtered_cafes(filters: dict):
 
     # Search by café name.
     if filters["name"]:
+        escaped_name = escape_like(filters["name"])
+
         stmt = stmt.where(
-            Cafe.name.ilike(f"%{filters['name']}%"),
+            Cafe.name.ilike(
+                f"%{escaped_name}%",
+                escape="\\",
+            ),
         )
 
     # Filter by location.
@@ -120,6 +126,20 @@ def _get_filtered_cafes(filters: dict):
     if rating is not None:
         stmt, average_rating, _ = join_review_stats(stmt)
         stmt = stmt.where(average_rating >= rating)
+
+    # Filter by coffee price.
+    price_min = filters["coffee_price_min"]
+    price_max = filters["coffee_price_max"]
+
+    if price_min is not None and price_min > PRICE_MIN:
+        stmt = stmt.where(
+            Cafe.coffee_price >= price_min,
+        )
+
+    if price_max is not None and price_max < PRICE_MAX:
+        stmt = stmt.where(
+            Cafe.coffee_price <= price_max,
+        )
 
     if filters["seats"]:
         stmt = stmt.where(
@@ -203,6 +223,8 @@ def _get_filters(
 
         # Other filters.
         "rating": rating,
+        "coffee_price_min": filter_form.coffee_price_min.data,
+        "coffee_price_max": filter_form.coffee_price_max.data,
         "seats": filter_form.seats.data or "",
 
         "open_date": open_date,

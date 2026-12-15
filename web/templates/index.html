@@ -4,11 +4,8 @@
 {% set args = request.args.to_dict(flat=False) %}
 
 {# Values that should be omitted from the query string. #}
-{% set defaults = {
-'page': '1',
-'sort_by': 'top-rated',
-'rating': '0'
-} %}
+{% set defaults = filter_form.default_values %}
+{% set _ = defaults.update({'page': '1'}) %}
 
 {# Update the page, or reset to the first page. #}
 {% if page is not none %}
@@ -47,7 +44,13 @@
 {% for value in args.get(key, []) %}
 {% set value_text = value|string|trim %}
 
-{% if value_text and (key not in defaults or value_text != defaults[key]) %}
+{% set is_default = key in defaults and value_text == defaults[key] %}
+
+{% if key in ['coffee_price_min', 'coffee_price_max'] and key in defaults %}
+{% set is_default = value_text|float == defaults[key]|float %}
+{% endif %}
+
+{% if value_text and not is_default %}
 {% set _ = remaining.append(value) %}
 {% endif %}
 {% endfor %}
@@ -247,16 +250,6 @@
                         ) }}
                     </span>
                     {% endif %}
-
-                    {% for price in filters.prices %}
-                    <span class="chip">
-                        {{ price }}
-                        {{ dismiss_filter(
-                            'price',
-                            query_url(remove_param='price')
-                        ) }}
-                    </span>
-                    {% endfor %}
 
                     {% for feature in filters.features %}
                     <span class="chip">
@@ -634,6 +627,82 @@
             </div>
 
             <div class="filter-drawer-group">
+                <h3 class="fs-sm fw-semibold mb-4">
+                    Coffee price
+                </h3>
+
+                {% set price_render_kw = filter_form.coffee_price_min.render_kw %}
+
+                <div
+                        class="coffee-price-filter"
+                        id="coffeePriceFilter"
+                        data-min="{{ price_render_kw.get('min') }}"
+                        data-max="{{ price_render_kw.get('max') }}"
+                        data-step="{{ price_render_kw.get('step') }}"
+                >
+                    <div
+                            class="form-range coffee-price-slider"
+                            id="coffeePriceSlider"
+                    >
+                        <div class="coffee-price-slider__rail">
+
+                            <div
+                                    class="coffee-price-slider__handle"
+                                    id="coffeePriceMinHandle"
+                                    data-price-handle="min"
+                                    role="slider"
+                                    tabindex="0"
+                                    aria-label="Minimum coffee price"
+                                    aria-orientation="horizontal"
+                            ></div>
+
+                            <div
+                                    class="coffee-price-slider__handle"
+                                    id="coffeePriceMaxHandle"
+                                    data-price-handle="max"
+                                    role="slider"
+                                    tabindex="0"
+                                    aria-label="Maximum coffee price"
+                                    aria-orientation="horizontal"
+                            ></div>
+
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-0">
+                        <div>
+                            <p class="fs-xs fg-3 mb-0">
+                                <span class="fg-1">Minimum</span>
+                                <strong class="fg-1" id="coffeePriceMinLabel">
+                                    £{{ "%.2f"|format(filter_form.coffee_price_min.data or 0) }}
+                                </strong>
+                            </p>
+                        </div>
+
+                        <div class="text-end">
+                            <p class="fs-xs fg-3 mb-0">
+                                <span class="fg-1">Maximum</span>
+                                <strong class="fg-1" id="coffeePriceMaxLabel">
+                                    £{{ "%.2f"|format(filter_form.coffee_price_max.data or 10) }}
+                                </strong>
+                            </p>
+                        </div>
+                    </div>
+
+                    {# These two fields are submitted to Flask. #}
+                    {{ filter_form.coffee_price_min(
+                    type="hidden",
+                    id="coffeePriceMin"
+                    ) }}
+
+                    {{ filter_form.coffee_price_max(
+                    type="hidden",
+                    id="coffeePriceMax"
+                    ) }}
+                </div>
+            </div>
+
+            <div class="filter-drawer-group">
                 <h3 class="fs-sm fw-semibold mb-4">Seating Availability</h3>
 
                 <div class="form-field mb-4">
@@ -913,19 +982,32 @@
         form.addEventListener('formdata', event => {
             const formData = event.formData;
 
-            const defaults = {
-                sort_by: 'top-rated',
-                rating: '0'
-            };
+            <!-- @formatter:off -->
+            const defaults = {{ filter_form.default_values | tojson }};
+            <!-- @formatter:on -->
 
             // Process each parameter independently, preserving repeated values.
             for (const key of new Set(formData.keys())) {
                 const remaining = formData.getAll(key).filter(value => {
                     const valueText = String(value).trim();
 
-                    return valueText !== '' &&
-                        (defaults[key] === undefined ||
-                            valueText !== defaults[key]);
+                    if (valueText === '') {
+                        return false;
+                    }
+
+                    if (!Object.prototype.hasOwnProperty.call(defaults, key)) {
+                        return true;
+                    }
+
+                    const isPriceField =
+                        key === 'coffee_price_min' ||
+                        key === 'coffee_price_max';
+
+                    const isDefault = isPriceField
+                        ? Number(valueText) === Number(defaults[key])
+                        : valueText === defaults[key];
+
+                    return !isDefault;
                 });
 
                 formData.delete(key);
@@ -936,5 +1018,339 @@
             }
         });
     });
+
+    // --------------------------------------------------
+    // Dual-handle coffee price slider
+    // --------------------------------------------------
+
+    (() => {
+        const container = document.querySelector("#coffeePriceFilter");
+
+        if (!container) return;
+
+        const slider = container.querySelector("#coffeePriceSlider");
+        const rail = slider?.querySelector(".coffee-price-slider__rail");
+
+        const minHandle = container.querySelector("#coffeePriceMinHandle");
+        const maxHandle = container.querySelector("#coffeePriceMaxHandle");
+
+        const minInput = container.querySelector("#coffeePriceMin");
+        const maxInput = container.querySelector("#coffeePriceMax");
+
+        const minLabel = container.querySelector("#coffeePriceMinLabel");
+        const maxLabel = container.querySelector("#coffeePriceMaxLabel");
+
+        if (
+            !slider ||
+            !rail ||
+            !minHandle ||
+            !maxHandle ||
+            !minInput ||
+            !maxInput ||
+            !minLabel ||
+            !maxLabel
+        ) {
+            return;
+        }
+
+        const minimum = Number(container.dataset.min);
+        const maximum = Number(container.dataset.max);
+        const step = Number(container.dataset.step);
+
+        if (
+            !Number.isFinite(minimum) ||
+            !Number.isFinite(maximum) ||
+            !Number.isFinite(step) ||
+            step <= 0 ||
+            maximum <= minimum
+        ) {
+            console.error("Invalid coffee price slider configuration.");
+            return;
+        }
+
+        const range = maximum - minimum;
+
+        const currencyFormatter = new Intl.NumberFormat("en-GB", {
+            style: "currency",
+            currency: "GBP",
+        });
+
+        let lower = Number(minInput.value);
+        let upper = Number(maxInput.value);
+
+        let activeHandle = null;
+        let activePointerId = null;
+
+        function clamp(value, min, max) {
+            return Math.min(Math.max(value, min), max);
+        }
+
+        function roundPrice(value) {
+            return Math.round(
+                (value + Number.EPSILON) * 100
+            ) / 100;
+        }
+
+        function snapPrice(value) {
+            const steps = Math.round(
+                (value - minimum) / step
+            );
+
+            return roundPrice(
+                minimum + steps * step
+            );
+        }
+
+        function percentage(value) {
+            return ((value - minimum) / range) * 100;
+        }
+
+        function render() {
+            const start = percentage(lower);
+            const end = percentage(upper);
+
+            // Position the handles on the SAME coordinate system.
+            minHandle.style.left = `${start}%`;
+            maxHandle.style.left = `${end}%`;
+
+            // Update the shared highlighted track.
+            rail.style.setProperty(
+                "--range-start",
+                `${start}%`
+            );
+
+            rail.style.setProperty(
+                "--range-end",
+                `${end}%`
+            );
+
+            // Synchronise the WTForms values.
+            minInput.value = lower.toFixed(2);
+            maxInput.value = upper.toFixed(2);
+
+            // Update the displayed prices.
+            minLabel.textContent = currencyFormatter.format(lower);
+            maxLabel.textContent = currencyFormatter.format(upper);
+
+            // Update accessibility information.
+            minHandle.setAttribute("aria-valuemin", minimum);
+            minHandle.setAttribute("aria-valuemax", upper);
+            minHandle.setAttribute("aria-valuenow", lower);
+            minHandle.setAttribute(
+                "aria-valuetext",
+                currencyFormatter.format(lower)
+            );
+
+            maxHandle.setAttribute("aria-valuemin", lower);
+            maxHandle.setAttribute("aria-valuemax", maximum);
+            maxHandle.setAttribute("aria-valuenow", upper);
+            maxHandle.setAttribute(
+                "aria-valuetext",
+                currencyFormatter.format(upper)
+            );
+        }
+
+        // Update one handle without moving the other.
+        function setPrice(handle, value) {
+            value = snapPrice(
+                clamp(value, minimum, maximum)
+            );
+
+            if (handle === "min") {
+                lower = Math.min(value, upper);
+            } else {
+                upper = Math.max(value, lower);
+            }
+
+            render();
+
+            // Notify the existing live filter-count listener.
+            const changedInput = handle === "min"
+                ? minInput
+                : maxInput;
+
+            changedInput.dispatchEvent(
+                new Event("input", {bubbles: true})
+            );
+        }
+
+        // Convert the pointer's horizontal position into a price.
+        function getPriceFromPointer(clientX) {
+            const rect = rail.getBoundingClientRect();
+
+            if (rect.width <= 0) return minimum;
+
+            const position = clamp(
+                (clientX - rect.left) / rect.width,
+                0,
+                1
+            );
+
+            return minimum + position * range;
+        }
+
+        function activate(handle) {
+            activeHandle = handle;
+
+            minHandle.classList.toggle(
+                "is-active",
+                handle === "min"
+            );
+
+            maxHandle.classList.toggle(
+                "is-active",
+                handle === "max"
+            );
+
+            minHandle.style.zIndex = handle === "min" ? "3" : "2";
+            maxHandle.style.zIndex = handle === "max" ? "3" : "2";
+        }
+
+        // --------------------------------------------------
+        // Pointer interaction
+        // --------------------------------------------------
+
+        slider.addEventListener("pointerdown", event => {
+            if (event.button !== 0) return;
+
+            const clickedHandle = event.target.closest(
+                "[data-price-handle]"
+            );
+
+            const pointerPrice = getPriceFromPointer(event.clientX);
+
+            let handle;
+
+            if (clickedHandle) {
+                handle = clickedHandle.dataset.priceHandle;
+            } else {
+                // Clicking the track moves the nearest handle.
+                handle = Math.abs(pointerPrice - lower) <=
+                Math.abs(pointerPrice - upper)
+                    ? "min"
+                    : "max";
+
+                setPrice(handle, pointerPrice);
+            }
+
+            activate(handle);
+
+            activePointerId = event.pointerId;
+
+            slider.setPointerCapture(event.pointerId);
+
+            const element = handle === "min" ? minHandle : maxHandle;
+
+            element.focus({preventScroll: true});
+
+            event.preventDefault();
+        });
+
+        slider.addEventListener("pointermove", event => {
+            if (event.pointerId !== activePointerId || !activeHandle) {
+                return;
+            }
+
+            setPrice(
+                activeHandle,
+                getPriceFromPointer(event.clientX)
+            );
+        });
+
+        function finishPointer(event) {
+            if (event.pointerId !== activePointerId) return;
+
+            const changedInput = activeHandle === "min"
+                ? minInput
+                : maxInput;
+
+            changedInput.dispatchEvent(
+                new Event("change", {bubbles: true})
+            );
+
+            if (slider.hasPointerCapture(event.pointerId)) {
+                slider.releasePointerCapture(event.pointerId);
+            }
+
+            activePointerId = null;
+            activeHandle = null;
+
+            minHandle.classList.remove("is-active");
+            maxHandle.classList.remove("is-active");
+        }
+
+        slider.addEventListener("pointerup", finishPointer);
+        slider.addEventListener("pointercancel", finishPointer);
+
+        // --------------------------------------------------
+        // Keyboard interaction
+        // --------------------------------------------------
+
+        function handleKeyboard(event, handle) {
+            const current = handle === "min" ? lower : upper;
+
+            let next = current;
+
+            switch (event.key) {
+                case "ArrowRight":
+                case "ArrowUp":
+                    next += step;
+                    break;
+
+                case "ArrowLeft":
+                case "ArrowDown":
+                    next -= step;
+                    break;
+
+                case "PageUp":
+                    next += step * 10;
+                    break;
+
+                case "PageDown":
+                    next -= step * 10;
+                    break;
+
+                case "Home":
+                    next = handle === "min" ? minimum : lower;
+                    break;
+
+                case "End":
+                    next = handle === "min" ? upper : maximum;
+                    break;
+
+                default:
+                    return;
+            }
+
+            event.preventDefault();
+
+            activate(handle);
+            setPrice(handle, next);
+        }
+
+        minHandle.addEventListener("keydown", event => {
+            handleKeyboard(event, "min");
+        });
+
+        maxHandle.addEventListener("keydown", event => {
+            handleKeyboard(event, "max");
+        });
+
+        // --------------------------------------------------
+        // Initialisation
+        // --------------------------------------------------
+
+        if (!Number.isFinite(lower)) lower = minimum;
+        if (!Number.isFinite(upper)) upper = maximum;
+
+        lower = snapPrice(clamp(lower, minimum, maximum));
+        upper = snapPrice(clamp(upper, minimum, maximum));
+
+        if (lower > upper) {
+            lower = upper;
+        }
+
+        render();
+    })();
 </script>
 {% endblock %}

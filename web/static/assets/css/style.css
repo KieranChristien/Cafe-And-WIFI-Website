@@ -1731,3 +1731,157 @@ body.error-page > .error-page__main {
     max-width: 44rem;
     margin-inline: auto;
 }
+
+
+/* --------------------------------------------------
+   Dual-handle coffee price slider
+   Bootstrap 6 themed
+   -------------------------------------------------- */
+
+.coffee-price-slider {
+    position: relative;
+
+    height: calc(
+            var(--bs-range-thumb-height) +
+            var(--bs-focus-ring-width) * 2
+    );
+
+    margin-block: 0.75rem;
+
+    user-select: none;
+    -webkit-user-select: none;
+
+    touch-action: none;
+
+    cursor: var(--bs-range-track-cursor);
+}
+
+/* Track area, aligned with the centres of the handles. */
+
+.coffee-price-slider__rail {
+    position: absolute;
+
+    inset-inline: calc(var(--bs-range-thumb-width) / 2);
+    inset-block: 0;
+}
+
+/* Background track with highlighted selection. */
+
+.coffee-price-slider__rail::before {
+    content: "";
+
+    position: absolute;
+    inset-inline: 0;
+
+    top: 50%;
+    transform: translateY(-50%);
+
+    height: var(--bs-range-track-height);
+
+    border-radius: var(--bs-range-track-border-radius);
+
+    background: linear-gradient(
+            to right,
+            var(--bs-range-track-bg) 0 var(--range-start, 0%),
+            var(--bs-range-track-fill-bg) var(--range-start, 0%) var(--range-end, 100%),
+            var(--bs-range-track-bg) var(--range-end, 100%) 100%
+    );
+
+    box-shadow: var(--bs-range-track-box-shadow);
+
+    pointer-events: none;
+}
+
+/* Individual handles. */
+
+.coffee-price-slider__handle {
+    position: absolute;
+
+    top: 50%;
+    left: 0;
+
+    transform: translate(-50%, -50%);
+
+    width: var(--bs-range-thumb-width);
+    height: var(--bs-range-thumb-height);
+
+    box-sizing: border-box;
+
+    background-color: var(--bs-range-thumb-bg);
+    background-image: var(--bs-gradient);
+
+    border: var(--bs-range-thumb-border);
+    border-radius: var(--bs-range-thumb-border-radius);
+
+    box-shadow: var(--bs-range-thumb-box-shadow);
+
+    cursor: var(--bs-range-track-cursor);
+
+    touch-action: none;
+
+    z-index: 2;
+}
+
+/* Match Bootstrap's thumb transitions. */
+
+@media (prefers-reduced-motion: no-preference) {
+    .coffee-price-slider__handle {
+        transition-property: var(--bs-range-thumb-transition-property);
+        transition-duration: var(--bs-range-thumb-transition-duration);
+        transition-timing-function: var(--bs-range-thumb-transition-timing);
+    }
+}
+
+/* Active handle. */
+
+.coffee-price-slider__handle.is-active {
+    z-index: 3;
+
+    background-color: var(--bs-range-thumb-active-bg);
+    background-image: var(--bs-gradient);
+
+    cursor: grabbing;
+}
+
+/* Hover. */
+
+.coffee-price-slider__handle:hover {
+    outline: var(--bs-focus-ring-width) solid color-mix(
+            in oklch,
+            var(--bs-theme-focus-ring, var(--bs-primary-focus-ring)),
+            transparent
+    );
+}
+
+/* Keyboard focus.
+   Keep this after hover so keyboard focus takes precedence. */
+
+.coffee-price-slider__handle:focus-visible {
+    outline: var(--bs-focus-ring);
+    outline-offset: var(--bs-focus-ring-offset);
+
+    --bs-focus-ring-offset: 0;
+}
+
+/* Forced-colour accessibility. */
+
+@media (forced-colors: active) {
+    .coffee-price-slider {
+        --bs-range-track-bg: Canvas;
+        --bs-range-track-fill-bg: Highlight;
+        --bs-range-track-disabled-bg: GrayText;
+
+        --bs-range-thumb-bg: ButtonText;
+        --bs-range-thumb-active-bg: Highlight;
+        --bs-range-thumb-disabled-bg: GrayText;
+
+        --bs-range-thumb-border: ButtonText solid CanvasText;
+
+        forced-color-adjust: none;
+    }
+
+    .coffee-price-slider__rail::before {
+        outline: 1px solid CanvasText;
+        box-shadow: none;
+    }
+}

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from math import isfinite
 from typing import Literal, Sequence
 
@@ -10,7 +11,7 @@ from web.forms.helpers.types import AutocompletePart
 # RANGE VALIDATION
 # ------------------------------------------------------------------------------------------------------
 RATING_RANGE_INVALID = "Please choose a rating between 1 and 5."
-RangeNumber = int | float
+RangeNumber = int | float | Decimal
 
 
 def validate_range_bounds(

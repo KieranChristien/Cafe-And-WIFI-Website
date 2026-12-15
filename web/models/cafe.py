@@ -2,8 +2,23 @@ from datetime import datetime, date, time
 from decimal import Decimal
 from typing import Literal, Optional
 
-from sqlalchemy import (Boolean, CheckConstraint, ForeignKey, Integer, Numeric, Select, String, Time, UniqueConstraint,
-                        func, select, and_, or_, false, Text)
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    Numeric,
+    Select,
+    String,
+    Time,
+    UniqueConstraint,
+    func,
+    select,
+    and_,
+    or_,
+    false,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from web.extensions import db
@@ -17,13 +32,13 @@ cafe_attributes = db.Table(
     db.Column(
         "cafe_id",
         ForeignKey("cafe.id"),
-        primary_key=True
+        primary_key=True,
     ),
     db.Column(
         "attribute_id",
         ForeignKey("cafe_attribute.id"),
-        primary_key=True
-    )
+        primary_key=True,
+    ),
 )
 
 
@@ -48,16 +63,20 @@ class Cafe(db.Model):
             """,
             name="ck_cafe_coordinates_both_or_none",
         ),
+        CheckConstraint(
+            "coffee_price IS NULL OR coffee_price >= 0",
+            name="ck_cafe_coffee_price_non_negative",
+        ),
     )
 
     id: Mapped[int] = mapped_column(
         Integer,
-        primary_key=True
+        primary_key=True,
     )
 
     name: Mapped[str] = mapped_column(
         String(250),
-        nullable=False
+        nullable=False,
     )
 
     overview: Mapped[str | None] = mapped_column(
@@ -77,7 +96,7 @@ class Cafe(db.Model):
 
     img_url: Mapped[str] = mapped_column(
         String(500),
-        nullable=False
+        nullable=False,
     )
 
     img_public_id: Mapped[str | None] = mapped_column(
@@ -93,7 +112,7 @@ class Cafe(db.Model):
     # Address
     location: Mapped[str] = mapped_column(
         String(250),
-        nullable=False
+        nullable=False,
     )
 
     address_line_1: Mapped[str | None] = mapped_column(
@@ -113,7 +132,7 @@ class Cafe(db.Model):
 
     city: Mapped[str | None] = mapped_column(
         String(250),
-        nullable=True
+        nullable=True,
     )
 
     country: Mapped[str | None] = mapped_column(
@@ -145,12 +164,12 @@ class Cafe(db.Model):
 
     seats: Mapped[str] = mapped_column(
         String(250),
-        nullable=False
+        nullable=False,
     )
 
-    coffee_price: Mapped[str | None] = mapped_column(
-        String(250),
-        nullable=True
+    coffee_price: Mapped[Decimal | None] = mapped_column(
+        Numeric(8, 2),
+        nullable=True,
     )
 
     timezone: Mapped[str | None] = mapped_column(
@@ -226,7 +245,7 @@ class Cafe(db.Model):
     def average_rating(self) -> float | None:
         return db.session.scalar(
             select(func.avg(CafeReview.rating))
-            .where(CafeReview.cafe_id == self.id)
+            .where(CafeReview.cafe_id == self.id),
         )
 
     @property
@@ -307,8 +326,10 @@ class Cafe(db.Model):
         data["next_opening_time"] = self.next_opening_time
         data["next_closing_time"] = self.next_closing_time
 
-        data["attributes"] = [cafe_attribute.to_dict() for cafe_attribute in self.attributes]
-        data["opening_hours"] = [opening_hour.to_dict() for opening_hour in self.opening_hours]
+        data["attributes"] = [cafe_attribute.to_dict() for cafe_attribute in
+            self.attributes]
+        data["opening_hours"] = [opening_hour.to_dict() for opening_hour in
+            self.opening_hours]
         data["reviews"] = [cafe_review.to_dict() for cafe_review in self.reviews]
 
         return data
@@ -320,27 +341,27 @@ class CafeAttribute(db.Model):
     __table_args__ = (
         CheckConstraint(
             "category IN ('feature', 'amenity', 'payment')",
-            name="ck_cafe_attribute_category"
+            name="ck_cafe_attribute_category",
         ),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(
         String(50),
         unique=True,
-        nullable=False
+        nullable=False,
     )
     slug: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     category: Mapped[AttributeCategory] = mapped_column(String(50), nullable=False)
 
     cafes: Mapped[list["Cafe"]] = relationship(
         secondary=cafe_attributes,
-        back_populates="attributes"
+        back_populates="attributes",
     )
 
     @classmethod
     def get_by_category(cls, category: AttributeCategory) -> list["CafeAttribute"]:
         return db.session.scalars(
-            select(cls).where(cls.category == category)
+            select(cls).where(cls.category == category),
         ).all()
 
     def to_dict(self):
@@ -356,7 +377,7 @@ class CafeOpeningHour(db.Model):
     __table_args__ = (
         CheckConstraint(
             "weekday BETWEEN 0 AND 6",
-            name="ck_cafe_opening_hour_weekday"
+            name="ck_cafe_opening_hour_weekday",
         ),
         CheckConstraint(
             """
@@ -388,7 +409,7 @@ class CafeOpeningHour(db.Model):
     # Monday = 0, Sunday = 6
     weekday: Mapped[int] = mapped_column(
         Integer,
-        nullable=False
+        nullable=False,
     )
 
     opens_at: Mapped[Time | None] = mapped_column(
@@ -447,7 +468,7 @@ class CafePhoto(db.Model):
 
     img_url: Mapped[str] = mapped_column(
         String(500),
-        nullable=False
+        nullable=False,
     )
 
     img_public_id: Mapped[str | None] = mapped_column(
@@ -477,7 +498,7 @@ class CafeReview(db.Model):
     __table_args__ = (
         CheckConstraint(
             "rating BETWEEN 1 AND 5",
-            name="ck_cafe_review_rating"
+            name="ck_cafe_review_rating",
         ),
     )
 
@@ -489,19 +510,19 @@ class CafeReview(db.Model):
     )
     name: Mapped[str] = mapped_column(
         String(50),
-        nullable=False
+        nullable=False,
     )
     body: Mapped[str] = mapped_column(
         String(500),
-        nullable=False
+        nullable=False,
     )
     rating: Mapped[int] = mapped_column(
         Integer,
-        nullable=False
+        nullable=False,
     )
 
     cafe: Mapped["Cafe"] = relationship(
-        back_populates="reviews"
+        back_populates="reviews",
     )
 
     def to_dict(self):
@@ -519,8 +540,8 @@ def add_attribute(cafe_id: int, attribute_slug: str) -> bool:
 
     attribute = db.session.scalar(
         select(CafeAttribute).where(
-            CafeAttribute.slug == attribute_slug
-        )
+            CafeAttribute.slug == attribute_slug,
+        ),
     )
 
     if attribute is None:
@@ -537,8 +558,8 @@ def remove_attribute(cafe_id: int, attribute_slug: str) -> bool:
 
     attribute = db.session.scalar(
         select(CafeAttribute).where(
-            CafeAttribute.slug == attribute_slug
-        )
+            CafeAttribute.slug == attribute_slug,
+        ),
     )
 
     if attribute is None:
@@ -548,9 +569,9 @@ def remove_attribute(cafe_id: int, attribute_slug: str) -> bool:
 
 
 def filter_by_attribute(
-        stmt: Select[tuple[Cafe]],
-        attributes: list[str],
-        category: AttributeCategory | None = None
+    stmt: Select[tuple[Cafe]],
+    attributes: list[str],
+    category: AttributeCategory | None = None,
 ) -> Select[tuple[Cafe]]:
     for slug in attributes:
         if not slug:
@@ -564,14 +585,14 @@ def filter_by_attribute(
             )
 
         stmt = stmt.where(
-            Cafe.attributes.any(criterion)
+            Cafe.attributes.any(criterion),
         )
 
     return stmt
 
 
 def filter_open_now(
-        stmt: Select[tuple[Cafe]],
+    stmt: Select[tuple[Cafe]],
 ) -> Select[tuple[Cafe]]:
     current_time = get_current_time()
 
@@ -624,7 +645,7 @@ def filter_open_now(
                         CafeOpeningHour.opens_at <= local_clock,
                     ),
                 ),
-            )
+            ),
         )
 
         # Check whether yesterday's overnight schedule
@@ -637,7 +658,7 @@ def filter_open_now(
                 > CafeOpeningHour.closes_at,
 
                 CafeOpeningHour.closes_at > local_clock,
-            )
+            ),
         )
 
         # Group the SQL conditions by timezone.
@@ -651,20 +672,20 @@ def filter_open_now(
                     today_open,
                     yesterday_open,
                 ),
-            )
+            ),
         )
 
     if not timezone_conditions:
         return stmt.where(Cafe.id.in_([]))
 
     return stmt.where(
-        or_(*timezone_conditions)
+        or_(*timezone_conditions),
     )
 
 
 def filter_open_on_date(
-        stmt: Select[tuple[Cafe]],
-        day: date,
+    stmt: Select[tuple[Cafe]],
+    day: date,
 ) -> Select[tuple[Cafe]]:
     weekday = day.weekday()
     previous_weekday = (weekday - 1) % 7
@@ -674,7 +695,7 @@ def filter_open_on_date(
         and_(
             CafeOpeningHour.weekday == weekday,
             CafeOpeningHour.opens_at.is_not(None),
-        )
+        ),
     )
 
     # Check whether yesterday's overnight hours
@@ -684,7 +705,7 @@ def filter_open_on_date(
             CafeOpeningHour.weekday == previous_weekday,
             CafeOpeningHour.opens_at > CafeOpeningHour.closes_at,
             CafeOpeningHour.closes_at > time.min,
-        )
+        ),
     )
 
     return stmt.where(
@@ -692,11 +713,14 @@ def filter_open_on_date(
         or_(
             opens_today,
             overnight_from_yesterday,
-        )
+        ),
     )
 
 
-def get_attributes_from_slugs(category: AttributeCategory, attribute_slugs: list[str]) -> list[CafeAttribute]:
+def get_attributes_from_slugs(
+    category: AttributeCategory,
+    attribute_slugs: list[str],
+) -> list[CafeAttribute]:
     if not attribute_slugs:
         return []
 
@@ -704,7 +728,7 @@ def get_attributes_from_slugs(category: AttributeCategory, attribute_slugs: list
         select(CafeAttribute).where(
             CafeAttribute.category == category,
             CafeAttribute.slug.in_(attribute_slugs),
-        )
+        ),
     ).all()
 
     # Preserve the order in which the user selected them.
@@ -731,7 +755,7 @@ def get_review_stats(cafe_ids: list[int]) -> dict[int, tuple[float | None, int]]
                 db.func.count(CafeReview.id).label("review_count"),
             )
             .where(CafeReview.cafe_id.in_(cafe_ids))
-            .group_by(CafeReview.cafe_id)
+            .group_by(CafeReview.cafe_id),
         ).all()
 
         review_stats = {
