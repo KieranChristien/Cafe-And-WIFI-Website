@@ -96,7 +96,7 @@
                                 ·
                             </span>
                             <span>
-                                &#8364;&#8364;
+                                £{{ cafe.coffee_price }}
                             </span>
                         </div>
                     </div>
@@ -172,8 +172,12 @@
                             {% for review in cafe.reviews %}
                             <figure class="surface surface-pad mb-0">
                                 <div class="stars mb-4" role="img" aria-label="{{ review.rating }} out of 5">
-                                    {% for _ in range(review.rating) %}
-                                    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                    {% for star in range(1, 6) %}
+                                    <svg viewBox="0 0 16 16"
+                                         fill="currentColor"
+                                         aria-hidden="true"
+                                         class="{% if star > review.rating %}star-empty{% endif %}"
+                                    >
                                         <path d="m8 1.5 1.9 4 4.35.6-3.15 3.05.76 4.35L8 11.45 4.14 13.5l.76-4.35L1.75 6.1 6.1 5.5z"/>
                                     </svg>
                                     {% endfor %}

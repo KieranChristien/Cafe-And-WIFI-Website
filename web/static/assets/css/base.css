@@ -237,6 +237,11 @@ dialog.dialog:not([open]) {
     height: 1rem;
 }
 
+.stars svg.star-empty {
+    color: var(--bs-fg-3);
+    opacity: 0.4;
+}
+
 /* ---------------------------------------------------------------
    Media placeholder — gradient block, no image dependency
    --------------------------------------------------------------- */
