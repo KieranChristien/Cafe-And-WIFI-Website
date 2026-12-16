@@ -14,8 +14,33 @@ def test_wrong_http_method_returns_custom_405(client):
     assert "GET" in response.headers["Allow"]
 
 
+def test_other_registered_http_errors_use_their_custom_pages(
+    app,
+    client,
+):
+    from flask import abort
+
+    status_codes = (400, 403, 413, 429)
+
+    # Register all routes before the application handles a request.
+    for status_code in status_codes:
+        app.add_url_rule(
+            f"/_test/http-{status_code}",
+            endpoint=f"_test_http_{status_code}",
+            view_func=lambda code=status_code: abort(code),
+        )
+
+    # Test each registered route.
+    for status_code in status_codes:
+        response = client.get(
+            f"/_test/http-{status_code}",
+        )
+
+        assert response.status_code == status_code
+        assert b"<html" in response.data
+
+
 def test_internal_error_returns_generic_500(app, client):
-    # Explicitly test production-style error handling.
     app.config["PROPAGATE_EXCEPTIONS"] = False
 
     @app.get("/_test/internal-error")

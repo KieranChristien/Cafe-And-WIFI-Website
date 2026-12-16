@@ -611,6 +611,10 @@ def _save_cafe(
     # 9. Commit. Uploaded assets are rolled back in Cloudinary if DB saving fails.
     if needs_commit:
         action = "add" if is_new else "update"
+
+        if is_new:
+            db.session.add(target)
+
         saved = commit_session(
             success_message=(
                 "Cafe added successfully!"
@@ -696,7 +700,6 @@ def address_preview():
     form = CafeAddressForm()
     if not form.validate_on_submit():
         return jsonify({
-            "errors": "Please enter a valid address.",
             "errors": form.errors,
         }), 400
 

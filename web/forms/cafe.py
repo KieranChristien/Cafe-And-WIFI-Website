@@ -69,18 +69,6 @@ SEATING_VALUES = {
     if value
 }
 
-
-def normalize_seating_value(value: str | None) -> str:
-    """Normalise stored seating ranges to one of the supported choices."""
-    if not value:
-        return ""
-
-    normalized = re.sub(r"\s+", "", str(value))
-    normalized = normalized.replace("–", "-").replace("—", "-")
-
-    return normalized if normalized in SEATING_VALUES else ""
-
-
 # ------------------------------------------------------------------------------------------------------
 # OPENING HOURS
 # ------------------------------------------------------------------------------------------------------
@@ -202,7 +190,6 @@ class CafeForm(FlaskForm):
             "data-msg-required": "Please select the café's approximate seating "
                                  "capacity.",
         },
-        filters=[normalize_seating_value],
         validate_choice=True,
     )
 
@@ -480,7 +467,6 @@ class CafeFilterForm(FlaskForm):
         choices=SEATING_CHOICES,
         default="",
         validators=[Optional()],
-        filters=[normalize_seating_value],
         validate_choice=True,
     )
 

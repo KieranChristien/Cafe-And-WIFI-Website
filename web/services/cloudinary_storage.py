@@ -73,7 +73,7 @@ def validate_image_file(
 
         with warnings.catch_warnings():
             warnings.simplefilter(
-                "errors",
+                "error",
                 Image.DecompressionBombWarning,
             )
 
