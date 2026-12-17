@@ -1,5 +1,3 @@
-from decimal import Decimal
-from math import isfinite
 from typing import Literal, Sequence
 
 from wtforms.validators import InputRequired, NumberRange, Optional
@@ -7,42 +5,23 @@ from wtforms.validators import InputRequired, NumberRange, Optional
 from web.forms.helpers.common import required_render_kw, required_validators
 from web.forms.helpers.types import AutocompletePart
 
+
 # ------------------------------------------------------------------------------------------------------
 # RANGE VALIDATION
 # ------------------------------------------------------------------------------------------------------
-RATING_RANGE_INVALID = "Please choose a rating between 1 and 5."
-RangeNumber = int | float | Decimal
 
-
-def validate_range_bounds(
-    min_value: RangeNumber | None = None,
-    max_value: RangeNumber | None = None,
-) -> None:
-    """Validate numeric range boundaries."""
-
-    if min_value is not None and not isfinite(min_value):
-        raise ValueError("`min_value` must be finite.")
-
-    if max_value is not None and not isfinite(max_value):
-        raise ValueError("`max_value` must be finite.")
-
+def range_validators(
+    min_value: int | None = None,
+    max_value: int | None = None,
+    required: bool = False,
+    required_message: str | None = None,
+) -> list:
     if (
             min_value is not None
             and max_value is not None
             and max_value < min_value
     ):
-        raise ValueError(
-            "`min_value` cannot be greater than `max_value`.",
-        )
-
-
-def range_validators(
-    min_value: RangeNumber | None = None,
-    max_value: RangeNumber | None = None,
-    required: bool = False,
-    required_message: str | None = None,
-) -> list:
-    validate_range_bounds(min_value, max_value)
+        raise ValueError("`min_value` cannot be greater than `max_value`.")
 
     validators: list = (
         required_validators(InputRequired, required_message)
@@ -70,15 +49,20 @@ def range_validators(
 
 
 def range_render_kw(
-    min_value: RangeNumber | None = None,
-    max_value: RangeNumber | None = None,
-    step: RangeNumber | None = None,
+    min_value: int | None = None,
+    max_value: int | None = None,
+    step: int | None = None,
     required: bool = False,
     required_message: str | None = None,
     autocomplete: Sequence[AutocompletePart] | Literal["on", "off"] | None = None,
+    input_type: str | None = "range",
 ) -> dict:
-    validate_range_bounds(min_value, max_value)
-
+    if (
+            min_value is not None
+            and max_value is not None
+            and max_value < min_value
+    ):
+        raise ValueError("`min_value` cannot be greater than `max_value`.")
     if step is not None and step <= 0:
         raise ValueError("`step` must be greater than zero.")
 
@@ -110,6 +94,7 @@ def range_render_kw(
             else " ".join(map(str, autocomplete))
         )
 
-    render_kw["type"] = "range"
+    if input_type is not None:
+        render_kw["type"] = input_type
 
     return render_kw
