@@ -1,3 +1,4 @@
+import math
 from typing import Literal, Sequence
 
 from wtforms.validators import InputRequired, NumberRange, Optional
@@ -9,19 +10,31 @@ from web.forms.helpers.types import AutocompletePart
 # ------------------------------------------------------------------------------------------------------
 # RANGE VALIDATION
 # ------------------------------------------------------------------------------------------------------
+def validate_range_bounds(
+    min_value: float | None = None,
+    max_value: float | None = None,
+):
+    if min_value is not None and not math.isfinite(min_value):
+        raise ValueError("`min_value` must be finite.")
 
-def range_validators(
-    min_value: int | None = None,
-    max_value: int | None = None,
-    required: bool = False,
-    required_message: str | None = None,
-) -> list:
+    if max_value is not None and not math.isfinite(max_value):
+        raise ValueError("`max_value` must be finite.")
+
     if (
             min_value is not None
             and max_value is not None
             and max_value < min_value
     ):
         raise ValueError("`min_value` cannot be greater than `max_value`.")
+
+
+def range_validators(
+    min_value: float | None = None,
+    max_value: float | None = None,
+    required: bool = False,
+    required_message: str | None = None,
+) -> list:
+    validate_range_bounds(min_value, max_value)
 
     validators: list = (
         required_validators(InputRequired, required_message)
@@ -49,20 +62,16 @@ def range_validators(
 
 
 def range_render_kw(
-    min_value: int | None = None,
-    max_value: int | None = None,
-    step: int | None = None,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    step: float | None = None,
     required: bool = False,
     required_message: str | None = None,
     autocomplete: Sequence[AutocompletePart] | Literal["on", "off"] | None = None,
     input_type: str | None = "range",
 ) -> dict:
-    if (
-            min_value is not None
-            and max_value is not None
-            and max_value < min_value
-    ):
-        raise ValueError("`min_value` cannot be greater than `max_value`.")
+    validate_range_bounds(min_value, max_value)
+
     if step is not None and step <= 0:
         raise ValueError("`step` must be greater than zero.")
 
