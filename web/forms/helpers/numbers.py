@@ -1,4 +1,5 @@
-import math
+from decimal import Decimal
+from math import isfinite
 from typing import Literal, Sequence
 
 from wtforms.validators import InputRequired, NumberRange, Optional
@@ -10,14 +11,16 @@ from web.forms.helpers.types import AutocompletePart
 # ------------------------------------------------------------------------------------------------------
 # RANGE VALIDATION
 # ------------------------------------------------------------------------------------------------------
+RangeType = Decimal | float | int | None
+
 def validate_range_bounds(
-    min_value: float | None = None,
-    max_value: float | None = None,
+    min_value: RangeType = None,
+    max_value: RangeType = None,
 ):
-    if min_value is not None and not math.isfinite(min_value):
+    if min_value is not None and not isfinite(min_value):
         raise ValueError("`min_value` must be finite.")
 
-    if max_value is not None and not math.isfinite(max_value):
+    if max_value is not None and not isfinite(max_value):
         raise ValueError("`max_value` must be finite.")
 
     if (
@@ -29,8 +32,8 @@ def validate_range_bounds(
 
 
 def range_validators(
-    min_value: float | None = None,
-    max_value: float | None = None,
+    min_value: RangeType = None,
+    max_value: RangeType = None,
     required: bool = False,
     required_message: str | None = None,
 ) -> list:
@@ -62,9 +65,9 @@ def range_validators(
 
 
 def range_render_kw(
-    min_value: float | None = None,
-    max_value: float | None = None,
-    step: float | None = None,
+    min_value: RangeType = None,
+    max_value: RangeType = None,
+    step: RangeType = None,
     required: bool = False,
     required_message: str | None = None,
     autocomplete: Sequence[AutocompletePart] | Literal["on", "off"] | None = None,
@@ -72,8 +75,12 @@ def range_render_kw(
 ) -> dict:
     validate_range_bounds(min_value, max_value)
 
-    if step is not None and step <= 0:
-        raise ValueError("`step` must be greater than zero.")
+    if step is not None:
+        if not isfinite(step):
+            raise ValueError("`step` must be finite.")
+
+        if step <= 0:
+            raise ValueError("`step` must be greater than zero.")
 
     render_kw: dict = (
         required_render_kw(required_message)
