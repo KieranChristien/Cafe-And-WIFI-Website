@@ -196,6 +196,7 @@ class CafeForm(FlaskForm):
     coffee_price = DecimalField(
         "Coffee Price",
         places=2,
+        default=PRICE_MIN,
         validators=range_validators(
             min_value=PRICE_MIN,
             max_value=PRICE_MAX,
@@ -207,6 +208,9 @@ class CafeForm(FlaskForm):
                 min_value=PRICE_MIN,
                 max_value=PRICE_MAX,
                 step=Decimal("0.01"),
+                required=True,
+                required_message="Please enter your average coffee price.",
+                input_type="number",
             ),
             "inputmode": "decimal",
         },

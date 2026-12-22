@@ -424,9 +424,9 @@
                         <div class="form-field mb-4" style="max-width:44rem">
                             {{ cafe_form.coffee_price.label(class="form-label", for="coffeePrice") }}
                             {{ cafe_form.coffee_price(
+                            class="fg-2 fs-sm mb-1 form-control",
                             id="coffeePrice",
                             form="cafeForm",
-                            class="form-control",
                             autocomplete="off"
                             ) }}
                             {{ invalid_feedback(cafe_form.coffee_price, "coffeePrice") }}
