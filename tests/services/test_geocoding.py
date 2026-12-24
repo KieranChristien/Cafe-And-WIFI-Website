@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+import requests
 
 from web.services import geocoding
 from web.services.geocoding import (
@@ -27,18 +28,18 @@ def test_address_and_postcode_normalisation():
 def test_split_address_extracts_building_number_and_street():
     assert geocoding.split_address(
         "160-164 Goswell Rd., London",
-) == (
-           "160-164",
-           "Goswell Rd.",
-       )
+    ) == (
+               "160-164",
+               "Goswell Rd.",
+           )
 
-assert geocoding.split_address(
-    "12A Main Road",
-) == ("12A", "Main Road")
+    assert geocoding.split_address(
+        "12A Main Road",
+    ) == ("12A", "Main Road")
 
-assert geocoding.split_address(
-    "Montague Close",
-) == (None, "Montague Close")
+    assert geocoding.split_address(
+        "Montague Close",
+    ) == (None, "Montague Close")
 
 
 @pytest.mark.parametrize(
@@ -319,3 +320,87 @@ def test_get_directions_url_encodes_destination():
         "https://www.google.com/maps/dir/?api=1&",
     )
     assert "destination=-33.9%2C18.4" in result
+
+
+def test_geocoding_timeout_raises_service_unavailable(
+    app,
+    monkeypatch,
+):
+
+    def fail_request(*args, **kwargs):
+        raise requests.Timeout("TomTom timed out.")
+
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        fail_request,
+    )
+
+    with app.app_context():
+        with pytest.raises(
+                GeocodingUnavailable,
+                match="Unable to contact",
+        ):
+            geocoding.geocode_rough_address(
+                "Cape Town",
+            )
+
+
+def test_geocoding_rejects_invalid_json(
+    app,
+    monkeypatch,
+):
+
+    class FakeResponse:
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            raise ValueError("Invalid JSON")
+
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        lambda *args, **kwargs: FakeResponse(),
+    )
+
+    with app.app_context():
+        with pytest.raises(
+                GeocodingUnavailable,
+                match="invalid JSON",
+        ):
+            geocoding.geocode_rough_address(
+                "Cape Town",
+            )
+
+
+def test_geocoding_rejects_unexpected_response_structure(
+    app,
+    monkeypatch,
+):
+
+    class FakeResponse:
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "unexpected": [],
+            }
+
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        lambda *args, **kwargs: FakeResponse(),
+    )
+
+    with app.app_context():
+        with pytest.raises(
+                GeocodingUnavailable,
+                match="unexpected response",
+        ):
+            geocoding.geocode_rough_address(
+                "Cape Town",
+            )

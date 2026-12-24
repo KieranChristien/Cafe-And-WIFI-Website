@@ -39,4 +39,7 @@ jobs:
         run: |
           python -m pytest -q \
             --cov=web \
-            --cov-report=term-missing
+            --cov-branch \
+            --cov-report=term-missing \
+            --cov-report=xml \
+            --junitxml=pytest-results.xml

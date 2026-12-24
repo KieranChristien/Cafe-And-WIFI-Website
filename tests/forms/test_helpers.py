@@ -1,7 +1,8 @@
 from types import SimpleNamespace
 
 import pytest
-from wtforms import ValidationError
+from werkzeug.datastructures import MultiDict
+from wtforms import ValidationError, StringField, Form
 
 from web.forms.helpers.common import (
     lower_string,
@@ -12,12 +13,15 @@ from web.forms.helpers.contact import (
     normalize_phone_number,
     validate_phone_number,
 )
+from web.forms.helpers.files import file_render_kw, file_validators
 from web.forms.helpers.numbers import (
     range_render_kw,
     validate_range_bounds,
 )
+from web.forms.helpers.passwords import password_render_kw, password_validators
 from web.forms.helpers.strings import escape_like
 from web.forms.helpers.timezones import validate_timezone
+from web.forms.helpers.types import section_token
 from web.forms.helpers.urls import validate_image_url_scheme
 
 
@@ -156,3 +160,129 @@ def test_timezone_validator_accepts_valid_iana_name_and_rejects_invalid():
             None,
             SimpleNamespace(data="Mars/Olympus"),
         )
+
+
+def test_file_helpers_build_correct_validation_options():
+
+    render_kw = file_render_kw(
+        max_size_mb=5,
+        is_image=True,
+        required=True,
+    )
+
+    assert render_kw["required"] is True
+
+    assert render_kw["data-max-size-bytes"] == (
+            5 * 1024 * 1024
+    )
+
+    assert render_kw["accept"]
+
+    assert ".png" in render_kw["accept"]
+    assert ".jpg" in render_kw["accept"]
+
+
+def test_file_helpers_reject_negative_file_sizes():
+
+    with pytest.raises(
+            ValueError,
+            match="cannot be negative",
+    ):
+        file_validators(max_size_mb=-1)
+
+    with pytest.raises(
+            ValueError,
+            match="cannot be negative",
+    ):
+        file_render_kw(max_size_mb=-1)
+
+
+def test_file_helpers_create_required_and_optional_validators():
+
+    required = file_validators(
+        required=True,
+        is_image=True,
+        max_size_mb=5,
+    )
+
+    optional = file_validators(
+        required=False,
+        is_image=True,
+    )
+
+    assert len(required) == 3
+    assert len(optional) == 2
+
+
+class PasswordTestForm(Form):
+
+    password = StringField(
+        validators=password_validators(
+            required=True,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("password", "expected"),
+    [
+        ("short", False),
+        ("password", True),
+        ("correct-password", True),
+        ("a" * 256, True),
+        ("a" * 257, False),
+        ("", False),
+    ],
+)
+def test_password_validation_boundaries(
+    password,
+    expected,
+):
+
+    form = PasswordTestForm(
+        formdata=MultiDict({
+            "password": password,
+        }),
+    )
+
+    assert form.validate() is expected
+
+
+def test_password_render_kw_uses_correct_autocomplete_values():
+
+    new_password = password_render_kw(
+        required=True,
+        existing=False,
+    )
+
+    current_password = password_render_kw(
+        required=True,
+        existing=True,
+    )
+
+    assert new_password["autocomplete"] == "new-password"
+
+    assert current_password["autocomplete"] == "current-password"
+
+
+def test_section_token_builds_valid_section_names():
+
+    assert str(section_token("account")) == "section-account"
+
+    assert str(section_token("checkout")) == "section-checkout"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "account settings",
+        "account-settings",
+        "account_settings",
+        "account.settings",
+    ],
+)
+def test_section_token_rejects_invalid_names(value):
+
+    with pytest.raises(ValueError):
+        section_token(value)

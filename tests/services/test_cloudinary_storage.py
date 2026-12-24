@@ -1,5 +1,6 @@
 from io import BytesIO
 
+import pytest
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 
@@ -200,3 +201,156 @@ def test_delete_treats_missing_cloudinary_asset_as_success(
         app.config["CLOUDINARY_ENABLED"] = True
 
         assert storage.delete_image_file("already-deleted") is None
+
+
+def test_upload_retries_temporary_cloudinary_errors(
+    app,
+    monkeypatch,
+):
+
+    attempts = []
+    backoffs = []
+
+    expected = {
+        "secure_url": "https://example.test/image.jpg",
+        "public_id": "image-123",
+        "asset_id": "asset-123",
+    }
+
+    def fake_upload(*args, **kwargs):
+
+        attempts.append(1)
+
+        if len(attempts) < 3:
+
+            error = storage.Error(
+                "Temporary provider error",
+            )
+
+            error.http_code = 503
+
+            raise error
+
+        return expected
+
+    monkeypatch.setattr(
+        storage.uploader,
+        "upload",
+        fake_upload,
+    )
+
+    monkeypatch.setattr(
+        storage,
+        "_backoff",
+        lambda attempt: backoffs.append(attempt),
+    )
+
+    with app.app_context():
+
+        app.config["CLOUDINARY_ENABLED"] = True
+
+        result, error = storage.upload_image_file(
+            image_file(),
+        )
+
+    assert result == expected
+    assert error is None
+
+    assert len(attempts) == 3
+
+    assert backoffs == [0, 1]
+
+
+def test_upload_does_not_retry_permanent_cloudinary_errors(
+    app,
+    monkeypatch,
+):
+
+    attempts = []
+
+    def rejected_upload(*args, **kwargs):
+        attempts.append(1)
+
+        error = storage.Error(
+            "Invalid upload request",
+        )
+
+        error.http_code = 400
+
+        raise error
+
+    monkeypatch.setattr(
+        storage.uploader,
+        "upload",
+        rejected_upload,
+    )
+
+    monkeypatch.setattr(
+        storage,
+        "_backoff",
+        lambda attempt: pytest.fail(
+            "Permanent errors must not trigger retries.",
+        ),
+    )
+
+    with app.app_context():
+        app.config["CLOUDINARY_ENABLED"] = True
+
+        result, error = storage.upload_image_file(
+            image_file(),
+        )
+
+    assert result is None
+
+    assert error == (
+        "Could not upload the image. "
+        "Please try again later."
+    )
+
+    assert len(attempts) == 1
+
+
+def test_upload_stops_after_maximum_attempts(
+    app,
+    monkeypatch,
+):
+
+    attempts = []
+    backoffs = []
+
+    def permanently_unavailable(*args, **kwargs):
+        attempts.append(1)
+
+        error = storage.Error(
+            "Service unavailable",
+        )
+
+        error.http_code = 503
+
+        raise error
+
+    monkeypatch.setattr(
+        storage.uploader,
+        "upload",
+        permanently_unavailable,
+    )
+
+    monkeypatch.setattr(
+        storage,
+        "_backoff",
+        lambda attempt: backoffs.append(attempt),
+    )
+
+    with app.app_context():
+        app.config["CLOUDINARY_ENABLED"] = True
+
+        result, error = storage.upload_image_file(
+            image_file(),
+        )
+
+    assert result is None
+    assert error is not None
+
+    assert len(attempts) == storage.MAX_ATTEMPTS
+
+    assert backoffs == [0, 1]
